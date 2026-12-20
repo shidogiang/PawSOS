@@ -5,6 +5,10 @@ class UserEntity {
   final String? avatarUrl;
   final int trustScore;
   final bool isKycVerified;
+  final String role;
+  final String kycStatus;
+  final String accountStatus;
+  final DateTime? suspendedUntil;
   final DateTime createdAt; 
 
   UserEntity({
@@ -14,6 +18,12 @@ class UserEntity {
     this.avatarUrl,
     required this.trustScore,
     required this.isKycVerified,
+    this.role = 'reporter',
+    this.kycStatus = 'unverified',
+    this.accountStatus = 'active',
+    this.suspendedUntil,
     required this.createdAt, 
   });
+
+  bool get isAdmin => role == 'admin';
 }

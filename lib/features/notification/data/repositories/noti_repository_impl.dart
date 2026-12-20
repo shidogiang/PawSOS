@@ -1,6 +1,7 @@
 import 'package:paw_sos/features/notification/data/datasources/noti_remote_datasource.dart';
 import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
 import 'package:paw_sos/features/notification/domain/repositories/noti_repository.dart';
+
 class NotificationRepositoryImpl implements NotificationRepository {
   final NotificationRemoteDataSource remoteDataSource;
   NotificationRepositoryImpl(this.remoteDataSource);
@@ -10,4 +11,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
   @override
   Future<void> markAsRead(String notificationId) async => await remoteDataSource.markAsRead(notificationId);
+
+  @override
+  Future<void> markAllAsRead() async => await remoteDataSource.markAllAsRead();
 }

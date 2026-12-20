@@ -6,6 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 
 import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
+import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
@@ -77,45 +81,70 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<RescueBloc, RescueState>(
+      listenWhen: (prev, curr) => prev.actionNonce != curr.actionNonce,
       listener: (context, state) {
-        if (state is RescueMissionCompleted) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+
+        if (state.actionStatus == RescueActionStatus.completed &&
+            state.lastActionReportId == widget.mission.id) {
+          final msg = _selectedStatus == 'Thành công'
+              ? 'Tuyệt vời! Đã hoàn tất cứu hộ (+10 điểm tín nhiệm) & khởi tạo theo dõi nhận nuôi 4 tuần.'
+              : 'Đã ghi nhận kết quả cứu hộ ("$_selectedStatus"). Cảm ơn bạn đã hỗ trợ!';
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tuyệt vời! Bạn được cộng +10 điểm tín nhiệm.'), backgroundColor: Colors.green)
+            SnackBar(content: Text(msg), backgroundColor: Colors.green),
           );
+          final rescueBloc = context.read<RescueBloc>();
+          final adoptionBloc = context.read<AdoptionBloc>();
+          final profileBloc = context.read<ProfileBloc>();
+          rescueBloc.add(ClearRescueActionFeedback());
+          rescueBloc.add(LoadRadarReports());
+          adoptionBloc.add(LoadMyTrackings());
+          profileBloc.add(LoadProfileData());
           Navigator.of(context).popUntil((route) => route.isFirst);
-          context.read<RescueBloc>().add(LoadRadarReports());
-        } else if (state is RescueError) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.message), backgroundColor: Colors.red));
+        } else if (state.actionStatus == RescueActionStatus.error &&
+            state.actionMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.actionMessage!), backgroundColor: Colors.red),
+          );
+          context.read<RescueBloc>().add(ClearRescueActionFeedback());
         }
       },
       builder: (context, state) {
-        final _isSubmitting = state is RescueLoading;
+        final _isSubmitting = state.isCompleting;
 
+        final theme = Theme.of(context);
         return Scaffold(
-          backgroundColor: Colors.grey.shade100,
+          backgroundColor: theme.scaffoldBackgroundColor,
           appBar: AppBar(
-            backgroundColor: Colors.white, elevation: 0,
-            leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87, size: 20), onPressed: () => Navigator.pop(context)),
-            title: const Text('Báo cáo kết quả', style: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold)),
+            backgroundColor: theme.cardColor, elevation: 0,
+            leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, size: 20), onPressed: () => Navigator.pop(context)),
+            title: const Text('Báo cáo kết quả', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             centerTitle: true,
           ),
           body: Stack(
             children: [
               GestureDetector(
                 onTap: () => FocusScope.of(context).unfocus(),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 100),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildMissionSummary(),
-                      const SizedBox(height: 16),
-                      _buildCameraSection(),
-                      const SizedBox(height: 16),
-                      _buildResultSelection(),
-                      const SizedBox(height: 16),
-                      _buildNoteSection(),
-                    ],
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    context.read<RescueBloc>().add(LoadRadarReports());
+                    await Future.delayed(const Duration(milliseconds: 300));
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildMissionSummary(),
+                        const SizedBox(height: 16),
+                        _buildCameraSection(),
+                        const SizedBox(height: 16),
+                        _buildResultSelection(),
+                        const SizedBox(height: 16),
+                        _buildNoteSection(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -124,7 +153,10 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                 left: 0, right: 0, bottom: 0,
                 child: Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 10)]),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), offset: const Offset(0, -5), blurRadius: 10)],
+                  ),
                   child: SafeArea(
                     child: ElevatedButton.icon(
                       onPressed: _isSubmitting ? null : _submitConfirmation,
@@ -148,7 +180,7 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
 
   Widget _buildMissionSummary() {
     return Container(
-      color: Colors.white, padding: const EdgeInsets.all(16),
+      color: Theme.of(context).cardColor, padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(widget.mission.imageUrl, width: 60, height: 60, fit: BoxFit.cover)),
@@ -169,8 +201,9 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
   }
 
   Widget _buildCameraSection() {
+    final theme = Theme.of(context);
     return Container(
-      color: Colors.white, padding: const EdgeInsets.all(16),
+      color: theme.cardColor, padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -188,7 +221,9 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
               aspectRatio: 16 / 9,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: theme.dividerColor.withValues(alpha: 0.35), style: BorderStyle.solid),
                   image: _photoFile != null ? DecorationImage(image: FileImage(_photoFile!), fit: BoxFit.cover) : null,
                 ),
                 child: _photoFile == null
@@ -226,8 +261,9 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
       {'label': 'Đã tử vong', 'icon': Icons.sentiment_very_dissatisfied, 'color': Colors.grey},
     ];
 
+    final theme = Theme.of(context);
     return Container(
-      color: Colors.white, padding: const EdgeInsets.all(16),
+      color: theme.cardColor, padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -245,15 +281,23 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isSelected ? color.withOpacity(0.1) : Colors.white,
-                      border: Border.all(color: isSelected ? color : Colors.grey.shade300),
+                      color: isSelected ? color.withValues(alpha: 0.14) : theme.scaffoldBackgroundColor,
+                      border: Border.all(color: isSelected ? color : theme.dividerColor.withValues(alpha: 0.35)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
-                        Icon(s['icon'] as IconData, color: isSelected ? color : Colors.grey),
+                        Icon(s['icon'] as IconData, color: isSelected ? color : theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(s['label'] as String, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: isSelected ? color.withOpacity(0.8).withAlpha(255) : Colors.black87))), 
+                        Expanded(
+                          child: Text(
+                            s['label'] as String,
+                            style: TextStyle(
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? color : theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
                         if (isSelected) Icon(Icons.check_circle, color: color),
                       ],
                     ),
@@ -268,8 +312,9 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
   }
 
   Widget _buildNoteSection() {
+    final theme = Theme.of(context);
     return Container(
-      color: Colors.white, padding: const EdgeInsets.all(16),
+      color: theme.cardColor, padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -278,8 +323,9 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
           TextField(
             controller: _noteCtrl, maxLines: 3,
             decoration: InputDecoration(
-              hintText: 'Nhập tình trạng chi tiết của bé (vết thương, phản ứng)...', hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              hintText: 'Nhập tình trạng chi tiết của bé (vết thương, phản ứng)...',
+              hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor.withValues(alpha: 0.35))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.green)),
             ),
           )

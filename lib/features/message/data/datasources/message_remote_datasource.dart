@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/MessageModel.dart';
 
 abstract class ChatRemoteDataSource {
   Stream<List<ChatMessageModel>> streamMessages(String reportId);
   Future<void> sendMessage(String reportId, String message);
+  Future<void> sendImageMessage(String reportId, File imageFile);
 }
 
 class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
@@ -32,5 +34,19 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
       'sender_id': userId,
       'message': message,
     });
+  }
+
+  @override
+  Future<void> sendImageMessage(String reportId, File imageFile) async {
+    final userId = supabaseClient.auth.currentUser?.id;
+    if (userId == null) throw Exception("Chưa đăng nhập!");
+
+    final ext = imageFile.path.split('.').last;
+    final path = 'chat/$reportId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+    await supabaseClient.storage.from('report_images').upload(path, imageFile);
+    final publicUrl = supabaseClient.storage.from('report_images').getPublicUrl(path);
+
+    await sendMessage(reportId, '[IMG]$publicUrl');
   }
 }

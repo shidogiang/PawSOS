@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:equatable/equatable.dart';
 
 abstract class ChatEvent extends Equatable {
@@ -18,4 +19,12 @@ class SendMessageEvent extends ChatEvent {
   SendMessageEvent({required this.reportId, required this.message});
   @override
   List<Object?> get props => [reportId, message];
+}
+
+class SendImageMessageEvent extends ChatEvent {
+  final String reportId;
+  final File imageFile;
+  SendImageMessageEvent({required this.reportId, required this.imageFile});
+  @override
+  List<Object?> get props => [reportId, imageFile.path];
 }

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
 import '../../../../screen/start/main_tab_screen.dart';
+import 'package:paw_sos/features/admin/presentation/pages/admin_auth_screen.dart';
+import 'package:paw_sos/features/admin/presentation/pages/admin_main_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -32,12 +35,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
 
-      String rawPhone = _usernameController.text.trim();
-      if (rawPhone.startsWith('0')) {
-        rawPhone = rawPhone.substring(1); // Bỏ số 0 ở đầu nếu có
-      }
-      // Nếu người dùng nhập thẳng số điện thoại, ta tự động thêm +84
-      String formattedPhone = rawPhone.startsWith('+') ? rawPhone : '+84$rawPhone';
+      final rawInput = _usernameController.text.trim();
+      final formattedPhone = rawInput.contains('@')
+          ? rawInput
+          : PhoneNormalizer.normalizeVietnamPhone(rawInput);
 
       context.read<AuthBloc>().add(
         AuthLoginSubmitted(
@@ -68,11 +69,27 @@ class _LoginScreenState extends State<LoginScreen> {
                 
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const MainTabScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => state.user.isAdmin
+                        ? const AdminMainScreen()
+                        : const MainTabScreen(),
+                  ),
                   (route) => false,
                 );
               }
             } 
+            else if (state is AuthActionSuccess) {
+              if (ModalRoute.of(context)?.isCurrent == true) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.green.shade600,
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 5),
+                  ),
+                );
+              }
+            }
             else if (state is AuthFailure) {
               if (ModalRoute.of(context)?.isCurrent == true) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -88,10 +105,21 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, state) {
             final isLoading = state is AuthLoading;
             return SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Form(
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  _formKey.currentState?.reset();
+                  FocusScope.of(context).unfocus();
+                  setState(() {});
+                  await Future.delayed(const Duration(milliseconds: 250));
+                },
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(24.0),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+                      child: Center(
+                        child: Form(
                     key: _formKey,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -132,6 +160,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
                               return 'Vui lòng nhập số điện thoại';
+                            }
+                            final t = value.trim();
+                            if (!t.contains('@') && !PhoneNormalizer.isValidVietnamPhone(t)) {
+                              return 'Số điện thoại Việt Nam không hợp lệ (VD: 0987654321)';
                             }
                             return null;
                           },
@@ -175,9 +207,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {
-                              // Chức năng quên mật khẩu (sẽ làm sau)
-                            },
+                            onPressed: _showForgotPasswordDialog,
                             style: TextButton.styleFrom(
                               foregroundColor: const Color(0xFFF43F5E),
                               padding: EdgeInsets.zero,
@@ -249,14 +279,85 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 20),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+                              );
+                            },
+                            icon: Icon(
+                              Icons.admin_panel_settings_outlined,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                            label: Text(
+                              'Cổng Quản Trị Viên (Admin Login / Sign Up)',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
+                  ),
+                ),
+              ),
                   ),
                 ),
               ),
             );
           },
         ),
+      ),
+    );
+  }
+
+  void _showForgotPasswordDialog() {
+    final ctrl = TextEditingController(text: _usernameController.text.trim());
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khôi phục mật khẩu'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Nhập Email thật của tài khoản để nhận liên kết đặt lại mật khẩu từ Supabase Auth. '
+              'Nếu bạn đăng ký bằng SĐT (chưa gắn Email/SMS OTP), hãy liên hệ Quản trị viên hỗ trợ.',
+              style: TextStyle(fontSize: 12.5, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email tài khoản',
+                hintText: 'example@gmail.com',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+          ElevatedButton(
+            onPressed: () {
+              final value = ctrl.text.trim();
+              if (value.isEmpty) return;
+              Navigator.pop(ctx);
+              context.read<AuthBloc>().add(AuthPasswordResetRequested(value));
+            },
+            style: ElevatedButton.styleFrom(minimumSize: const Size(110, 40)),
+            child: const Text('Gửi yêu cầu'),
+          ),
+        ],
       ),
     );
   }

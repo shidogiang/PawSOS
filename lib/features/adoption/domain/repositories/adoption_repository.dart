@@ -1,6 +1,7 @@
-import 'package:paw_sos/features/adoption/data/models/AdoptionTrackingModel.dart';
+import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
+
 abstract class AdoptionRepository {
-  Future<List<AdoptionTrackingModel>> getMyTrackings();
-  Future<bool> submitWeeklyImage(String trackingId, int week, dynamic imageFile);
+  Future<AdoptionSyncResult> getMyTrackings();
+  Future<AdoptionSubmitResult> submitWeeklyImage(String trackingId, int week, dynamic imageFile);
   Future<Map<String, int>> getActivityStats();
 }

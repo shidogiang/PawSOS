@@ -13,8 +13,16 @@ class RescueRepositoryImpl implements RescueRepository {
   }
 
   @override
-  Future<bool> acceptMission(String reportId) async {
-    return await remoteDataSource.acceptMission(reportId);
+  Future<bool> acceptMission(
+    String reportId, {
+    double? startLat,
+    double? startLng,
+  }) async {
+    return await remoteDataSource.acceptMission(
+      reportId,
+      startLat: startLat,
+      startLng: startLng,
+    );
   }
 
   @override
@@ -23,16 +31,36 @@ class RescueRepositoryImpl implements RescueRepository {
   }
 
   @override
-  Future<bool> completeMission(String reportId, dynamic photoFile, String resultStatus, String note) async {
+  Future<bool> completeMission(
+    String reportId,
+    dynamic photoFile,
+    String resultStatus,
+    String note,
+  ) async {
     return await remoteDataSource.completeMission(
       reportId: reportId,
       imageFile: photoFile,
       resultStatus: resultStatus,
-      note: note
+      note: note,
     );
   }
- Future<bool> cancelMission(String reportId) async {
-    return await remoteDataSource.cancelMission(reportId);
-  }
 
+  @override
+  Future<CancelMissionResult> cancelMission({
+    required String reportId,
+    double? cancelLat,
+    double? cancelLng,
+    double? fallbackStartLat,
+    double? fallbackStartLng,
+    String? reason,
+  }) async {
+    return await remoteDataSource.cancelMission(
+      reportId: reportId,
+      cancelLat: cancelLat,
+      cancelLng: cancelLng,
+      fallbackStartLat: fallbackStartLat,
+      fallbackStartLng: fallbackStartLng,
+      reason: reason,
+    );
+  }
 }

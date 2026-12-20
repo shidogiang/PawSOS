@@ -99,29 +99,41 @@ class _EditReportScreenState extends State<EditReportScreen> {
         final isSubmitting = state is ReportLoading;
         final isSuccess = state is ReportSuccess;
 
+        final theme = Theme.of(context);
         return Scaffold(
-          backgroundColor: Colors.grey.shade100,
+          backgroundColor: theme.scaffoldBackgroundColor,
           appBar: AppBar(
-            backgroundColor: Colors.white, elevation: 0,
-            leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87, size: 20), onPressed: () => Navigator.pop(context)),
-            title: const Text('Chỉnh sửa báo cáo', style: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold)),
+            backgroundColor: theme.cardColor, elevation: 0,
+            leading: IconButton(icon: const Icon(Icons.arrow_back_ios_new, size: 20), onPressed: () => Navigator.pop(context)),
+            title: const Text('Chỉnh sửa báo cáo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             centerTitle: true,
           ),
           body: Stack(
             children: [
               GestureDetector(
                 onTap: () => FocusScope.of(context).unfocus(),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 100),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildCameraSection(),
-                      Divider(color: Colors.grey.shade300, thickness: 4, height: 32),
-                      _buildTypeSelection(),
-                      _buildConditionSelection(),
-                      _buildNoteSection(),
-                    ],
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    setState(() {
+                      _newPhotoFile = null;
+                      _selectedAnimalType = widget.report.animalType;
+                      _selectedConditions = List<String>.from(widget.report.conditions);
+                      _noteCtrl.text = widget.report.description;
+                    });
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildCameraSection(),
+                        Divider(color: Colors.grey.shade300, thickness: 4, height: 32),
+                        _buildTypeSelection(),
+                        _buildConditionSelection(),
+                        _buildNoteSection(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -130,7 +142,10 @@ class _EditReportScreenState extends State<EditReportScreen> {
                 left: 0, right: 0, bottom: 0,
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 10)]),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), offset: const Offset(0, -5), blurRadius: 10)],
+                  ),
                   child: ElevatedButton.icon(
                     onPressed: isSubmitting ? null : _submitUpdate,
                     style: ElevatedButton.styleFrom(
@@ -146,7 +161,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
 
               if (isSubmitting || isSuccess)
                 Container(
-                  color: Colors.white.withOpacity(0.9),
+                  color: theme.scaffoldBackgroundColor.withValues(alpha: 0.92),
                   child: Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -177,7 +192,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Ảnh hiện trường', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+          const Text('Ảnh hiện trường', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           GestureDetector(
             onTap: _openCamera,
@@ -223,7 +238,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Phân loại', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+          const Text('Phân loại', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -238,22 +253,23 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Widget _buildTypeItem(String type, IconData icon) {
-    bool isSelected = _selectedAnimalType == type;
+    final theme = Theme.of(context);
+    final isSelected = _selectedAnimalType == type;
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => _selectedAnimalType = type),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? Colors.orange.shade50 : Colors.white,
-            border: Border.all(color: isSelected ? Colors.orange : Colors.grey.shade300),
+            color: isSelected ? Colors.orange.withValues(alpha: 0.14) : theme.cardColor,
+            border: Border.all(color: isSelected ? Colors.orange : theme.dividerColor.withValues(alpha: 0.35)),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             children: [
-              Icon(icon, color: isSelected ? Colors.orange : Colors.grey),
+              Icon(icon, color: isSelected ? Colors.orange : theme.colorScheme.onSurfaceVariant),
               const SizedBox(height: 4),
-              Text(type, style: TextStyle(fontWeight: FontWeight.bold, color: isSelected ? Colors.orange : Colors.grey.shade700)),
+              Text(type, style: TextStyle(fontWeight: FontWeight.bold, color: isSelected ? Colors.orange : theme.colorScheme.onSurface)),
             ],
           ),
         ),
@@ -262,6 +278,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Widget _buildConditionSelection() {
+    final theme = Theme.of(context);
     final conditions = ['🩸 Bị thương', '⛓️ Mắc kẹt', '🥺 Suy kiệt / Đói', '🌧️ Dầm mưa/Lạnh', '❓ Không rõ'];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -273,17 +290,17 @@ class _EditReportScreenState extends State<EditReportScreen> {
           Wrap(
             spacing: 8, runSpacing: 8,
             children: conditions.map((cond) {
-              bool isSelected = _selectedConditions.contains(cond);
+              final isSelected = _selectedConditions.contains(cond);
               return GestureDetector(
                 onTap: () => _toggleCondition(cond),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected ? Colors.grey.shade800 : Colors.white,
-                    border: Border.all(color: isSelected ? Colors.grey.shade800 : Colors.grey.shade300),
+                    color: isSelected ? Colors.orange.shade600 : theme.cardColor,
+                    border: Border.all(color: isSelected ? Colors.orange.shade600 : theme.dividerColor.withValues(alpha: 0.35)),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(cond, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : Colors.grey.shade700)),
+                  child: Text(cond, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : theme.colorScheme.onSurface)),
                 ),
               );
             }).toList(),
@@ -294,6 +311,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Widget _buildNoteSection() {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -304,8 +322,8 @@ class _EditReportScreenState extends State<EditReportScreen> {
           TextField(
             controller: _noteCtrl, maxLines: 3,
             decoration: InputDecoration(
-              filled: true, fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              filled: true, fillColor: theme.cardColor,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor.withValues(alpha: 0.35))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.orange)),
             ),
           )

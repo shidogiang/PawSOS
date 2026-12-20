@@ -43,34 +43,58 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
     await supabaseClient.storage.from('report_images').upload(fileName, imageFile);
     final imageUrl = supabaseClient.storage.from('report_images').getPublicUrl(fileName);
 
-    // 2. THUẬT TOÁN TẠO NHIỄU TỌA ĐỘ (BẢO MẬT VỊ TRÍ)
+    // 2. Gọi RPC nguyên tử create_emergency_report (PostGIS ST_Project bán kính 200m - 450m)
+    // Đảm bảo 100% con vật nằm trong vòng tròn 500m, không bao giờ lộ vị trí thật (< 200m)
+    // và ghi đồng thời animal_reports + report_locations_secure trong 1 transaction.
+    try {
+      await supabaseClient.rpc('create_emergency_report', params: {
+        'p_animal_type': animalType,
+        'p_conditions': conditions,
+        'p_description': note,
+        'p_image_url': imageUrl,
+        'p_lat': lat,
+        'p_lng': lng,
+      });
+      return;
+    } on PostgrestException catch (e) {
+      // Nếu lỗi nghiệp vụ (VD: Account Restricted / Unauthorized), ném thẳng ra UI
+      if (e.message.contains('Account Restricted') || e.message.contains('Unauthorized')) {
+        throw Exception(e.message);
+      }
+      // Fallback sang thuật toán tọa độ cực phía client nếu RPC chưa khả dụng
+    }
+
+    // 3. Fallback: THUẬT TOÁN TẠO NHIỄU TỌA ĐỘ CỰC (r ∈ [200m, 450m], có quy đổi cos(lat))
     final random = Random();
-    // Tạo độ lệch ngẫu nhiên từ -0.005 đến +0.005 (Khoảng 300m - 500m)
-    final latOffset = (random.nextDouble() * 0.01) - 0.005;
-    final lngOffset = (random.nextDouble() * 0.01) - 0.005;
-    
+    final radiusMeters = 200.0 + (random.nextDouble() * 250.0); // [200m, 450m] < 500m
+    final angleRadians = random.nextDouble() * 2 * pi;
+
+    final latOffset = (radiusMeters * cos(angleRadians)) / 111320.0;
+    final cosLat = cos(lat * pi / 180.0).abs().clamp(0.01, 1.0);
+    final lngOffset = (radiusMeters * sin(angleRadians)) / (111320.0 * cosLat);
+
     final noiseLat = lat + latOffset;
     final noiseLng = lng + lngOffset;
 
-    // 3. Đẩy thông tin nhiễu lên bảng Công Khai (animal_reports)
+    // Đẩy thông tin nhiễu lên bảng Công Khai (animal_reports)
     final response = await supabaseClient.from('animal_reports').insert({
       'reporter_id': userId,
       'animal_type': animalType,
       'conditions': conditions,
       'description': note,
       'image_url': imageUrl,
-      'noise_lat': noiseLat, // Trưng tọa độ ẢO ra ngoài Radar
-      'noise_lng': noiseLng, // Trưng tọa độ ẢO ra ngoài Radar
+      'noise_lat': noiseLat,
+      'noise_lng': noiseLng,
       'status': 'OPEN'
-    }).select('id').single(); // Ép trả về dòng vừa tạo để lấy ID!
+    }).select('id').single();
 
     final reportId = response['id'];
 
-    // 4. KHOÁ TỌA ĐỘ THẬT VÀO KÉT SẮT BẢO MẬT (Chỉ Hiệp sĩ mới mở được)
-    await supabaseClient.from('secure_report_locations').insert({
+    // Khóa tọa độ thật vào bảng chuẩn report_locations_secure
+    await supabaseClient.from('report_locations_secure').insert({
       'report_id': reportId,
       'exact_lat': lat,
-      'exact_lng': lng
+      'exact_lng': lng,
     });
   }
 
@@ -88,7 +112,20 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
   }
   @override
   Future<void> deleteReport(String reportId) async {
-    await supabaseClient.from('animal_reports').delete().eq('id', reportId);
+    final userId = supabaseClient.auth.currentUser?.id;
+    if (userId == null) throw Exception("Chưa đăng nhập");
+
+    final deleted = await supabaseClient
+        .from('animal_reports')
+        .delete()
+        .eq('id', reportId)
+        .eq('reporter_id', userId)
+        .eq('status', 'OPEN')
+        .select('id');
+
+    if ((deleted as List).isEmpty) {
+      throw Exception("Chỉ có thể xóa báo cáo đang ở trạng thái ĐANG CHỜ (OPEN) của chính bạn.");
+    }
   }
 
   @override
@@ -114,7 +151,17 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
       updateData['image_url'] = newImageUrl;
     }
 
-    await supabaseClient.from('animal_reports').update(updateData).eq('id', reportId).eq('reporter_id', userId);
+    final updated = await supabaseClient
+        .from('animal_reports')
+        .update(updateData)
+        .eq('id', reportId)
+        .eq('reporter_id', userId)
+        .eq('status', 'OPEN')
+        .select('id');
+
+    if ((updated as List).isEmpty) {
+      throw Exception("Chỉ có thể chỉnh sửa báo cáo khi đang ở trạng thái ĐANG CHỜ (OPEN).");
+    }
   }
 }
 

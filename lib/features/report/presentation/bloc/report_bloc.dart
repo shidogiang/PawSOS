@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/bloc_transformers.dart';
 import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
 import 'package:paw_sos/features/report/domain/usecases/delete_report_usecase.dart';
 import 'package:paw_sos/features/report/domain/usecases/stream_report_usecase.dart';
@@ -59,22 +60,33 @@ class MyReportBloc extends Bloc<ReportEvent, ReportState> {
   final StreamMyReportsUseCase streamMyReportsUseCase;
   final DeleteReportUseCase deleteReportUseCase;
   MyReportBloc({required this.streamMyReportsUseCase, required this.deleteReportUseCase}) : super(MyReportInitial()) {
-    on<StartListeningMyReports>((event, emit) async {
-      emit(MyReportLoading());
-      await emit.forEach<List<AnimalReportModel>>(
-        streamMyReportsUseCase.call(),
-        onData: (reports) => MyReportLoaded(reports),
-        onError: (error, stackTrace) => MyReportError("Lỗi tải lịch sử báo cáo"),
-      );
-    });
+    on<StartListeningMyReports>(
+      (event, emit) async {
+        emit(MyReportLoading());
+        await emit.forEach<List<AnimalReportModel>>(
+          streamMyReportsUseCase.call(),
+          onData: (reports) => MyReportLoaded(reports),
+          onError: (error, stackTrace) => MyReportError("Lỗi tải lịch sử báo cáo"),
+        );
+      },
+      transformer: restartable(),
+    );
     on<DeleteReportEvent>((event, emit) async {
+      final previousState = state;
       try {
         await deleteReportUseCase.call(event.reportId);
-        emit(MyReportError("Báo cáo đã được xóa thành công" ));
+        // Giữ nguyên MyReportLoaded (đồng thời lọc bỏ ca vừa xóa) thay vì emit MyReportError làm trắng tab
+        if (previousState is MyReportLoaded) {
+          final updated = previousState.reports.where((r) => r.id != event.reportId).toList();
+          emit(MyReportLoaded(updated));
+        }
       } catch (e) {
-        emit(MyReportError("Lỗi xóa báo cáo: ${e.toString()}"));
+        if (previousState is MyReportLoaded) {
+          emit(MyReportLoaded(previousState.reports));
+        } else {
+          emit(MyReportError("Lỗi xóa báo cáo: ${e.toString()}"));
+        }
       }
-      
     });
   }
 }

@@ -13,6 +13,9 @@ class AnimalReportModel extends AnimalReportEntity {
     required super.imageUrl,
     super.noiseLat,
     super.noiseLng,
+    super.rescuerStartLat,
+    super.rescuerStartLng,
+    super.claimedAt,
     required super.createdAt,
   });
 
@@ -31,7 +34,10 @@ class AnimalReportModel extends AnimalReportEntity {
       imageUrl: json['image_url'] ?? '',
       noiseLat: json['noise_lat'] != null ? (json['noise_lat'] as num).toDouble() : null,
       noiseLng: json['noise_lng'] != null ? (json['noise_lng'] as num).toDouble() : null,
-      createdAt: DateTime.parse(json['created_at']),
+      rescuerStartLat: json['rescuer_start_lat'] != null ? (json['rescuer_start_lat'] as num).toDouble() : null,
+      rescuerStartLng: json['rescuer_start_lng'] != null ? (json['rescuer_start_lng'] as num).toDouble() : null,
+      claimedAt: json['claimed_at'] != null ? DateTime.tryParse(json['claimed_at'].toString()) : null,
+      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : DateTime.now(),
     );
   }
 }

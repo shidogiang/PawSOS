@@ -1,8 +1,17 @@
 import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/rescue/data/datasources/rescue_remote_data_source.dart';
+
 abstract class RescueRepository {
   Future<List<AnimalReportModel>> getRadarReports();
-  Future<bool> acceptMission(String reportId);
+  Future<bool> acceptMission(String reportId, {double? startLat, double? startLng});
   Future<AnimalReportModel?> getOngoingMission();
-  Future<bool> completeMission(String reportId, dynamic photoFile, String resultStatus, String note); // Thêm phương thức hoàn tất ca cứu hộ với ảnh minh chứng
-  Future<bool> cancelMission(String reportId);
+  Future<bool> completeMission(String reportId, dynamic photoFile, String resultStatus, String note);
+  Future<CancelMissionResult> cancelMission({
+    required String reportId,
+    double? cancelLat,
+    double? cancelLng,
+    double? fallbackStartLat,
+    double? fallbackStartLng,
+    String? reason,
+  });
 }

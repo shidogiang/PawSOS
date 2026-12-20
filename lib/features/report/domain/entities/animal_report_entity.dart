@@ -12,6 +12,9 @@ class AnimalReportEntity extends Equatable {
   final String imageUrl;
   final double? noiseLat;
   final double? noiseLng;
+  final double? rescuerStartLat;
+  final double? rescuerStartLng;
+  final DateTime? claimedAt;
   final DateTime createdAt;
 
   const AnimalReportEntity({
@@ -25,6 +28,9 @@ class AnimalReportEntity extends Equatable {
     required this.imageUrl,
     this.noiseLat,
     this.noiseLng,
+    this.rescuerStartLat,
+    this.rescuerStartLng,
+    this.claimedAt,
     required this.createdAt,
   });
 
@@ -42,6 +48,6 @@ class AnimalReportEntity extends Equatable {
   @override
   List<Object?> get props => [
     id, reporterId, rescuerId, animalType, conditions, status, 
-    description, imageUrl, noiseLat, noiseLng, createdAt
+    description, imageUrl, noiseLat, noiseLng, rescuerStartLat, rescuerStartLng, claimedAt, createdAt
   ];
 }

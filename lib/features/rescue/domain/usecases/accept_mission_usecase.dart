@@ -5,9 +5,16 @@ class AcceptMissionUseCase {
 
   AcceptMissionUseCase(this.repository);
 
-  // Trust Score của user trước khi cho nhận nhiệm vụ.
-  Future<bool> call(String reportId) async {
+  Future<bool> call(
+    String reportId, {
+    double? startLat,
+    double? startLng,
+  }) async {
     if (reportId.isEmpty) return false;
-    return await repository.acceptMission(reportId);
+    return await repository.acceptMission(
+      reportId,
+      startLat: startLat,
+      startLng: startLng,
+    );
   }
 }

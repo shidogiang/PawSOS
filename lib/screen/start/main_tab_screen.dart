@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
+import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
 import 'package:paw_sos/screen/start/home_screen.dart';
 import 'package:paw_sos/features/profile/presentation/pages/profile_screen.dart';
 import 'package:paw_sos/features/rescue/presentation/pages/rescue_map_screen.dart';
 import 'package:paw_sos/features/adoption/presentation/pages/activity_history_screen.dart';
+
 class MainTabScreen extends StatefulWidget {
   const MainTabScreen({super.key});
 
@@ -12,6 +16,13 @@ class MainTabScreen extends StatefulWidget {
 
 class _MainTabScreenState extends State<MainTabScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Khởi động lắng nghe thông báo realtime ngay khi vào phiên đăng nhập
+    context.read<NotificationBloc>().add(StartListeningNotifications());
+  }
 
   final List<Widget> _screens = [
     const HomeScreen(),
@@ -34,7 +45,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
             _currentIndex = index;
           });
         },
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).cardColor,
         indicatorColor: const Color(0xFFF43F5E).withOpacity(0.2),
         destinations: const [
           NavigationDestination(

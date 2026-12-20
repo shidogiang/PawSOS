@@ -7,6 +7,7 @@ abstract class NotificationEvent extends Equatable {
 }
 
 class StartListeningNotifications extends NotificationEvent {}
+
 class MarkAsReadEvent extends NotificationEvent {
   final String notificationId;
   MarkAsReadEvent(this.notificationId);
@@ -14,3 +15,5 @@ class MarkAsReadEvent extends NotificationEvent {
   @override
   List<Object?> get props => [notificationId];
 }
+
+class MarkAllAsReadEvent extends NotificationEvent {}

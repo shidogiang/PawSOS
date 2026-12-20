@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart'; // IMPORT MAP
 import 'package:latlong2/latlong.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
-
+import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
+import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_state.dart';
 import 'package:paw_sos/features/notification/presentation/pages/NotificationScreen.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
@@ -39,77 +39,126 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchCurrentLocation();
   }
 
-  Future<void> _fetchCurrentLocation() async {
+  Future<void> _fetchCurrentLocation({bool forceRefresh = false}) async {
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) setState(() => _currentAddress = 'GPS đang tắt');
+      final result = await LocationService.instance.getCurrentLocation(
+        highAccuracy: false,
+        forceRefresh: forceRefresh,
+        onQuickPosition: (quickPos) {
+          if (!mounted) return;
+          setState(() {
+            _myLocation = LatLng(quickPos.latitude, quickPos.longitude);
+            _isLocating = false;
+            if (_currentAddress == 'Đang định vị...' ||
+                _currentAddress == 'Chưa xác định vị trí') {
+              _currentAddress =
+                  '${quickPos.latitude.toStringAsFixed(4)}, ${quickPos.longitude.toStringAsFixed(4)}';
+            }
+          });
+        },
+      );
+
+      if (!mounted) return;
+
+      if (!result.isSuccess || result.position == null) {
+        setState(() {
+          _isLocating = false;
+          if (result.status == LocationStatus.serviceDisabled) {
+            _currentAddress = 'GPS đang tắt';
+          } else if (result.status == LocationStatus.permissionDenied ||
+              result.status == LocationStatus.permissionDeniedForever) {
+            _currentAddress = 'Chưa cấp quyền GPS';
+          } else {
+            _currentAddress = 'Chưa xác định vị trí';
+          }
+        });
         return;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          if (mounted) setState(() => _currentAddress = 'Chưa cấp quyền GPS');
-          return;
-        }
-      }
+      final pos = result.position!;
+      setState(() {
+        _myLocation = LatLng(pos.latitude, pos.longitude);
+        _isLocating = false;
+      });
 
-      Position pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      ).timeout(const Duration(seconds: 5));
-
+      await _reverseGeocode(pos.latitude, pos.longitude);
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _myLocation = LatLng(pos.latitude, pos.longitude);
           _isLocating = false;
+          if (_currentAddress == 'Đang định vị...') {
+            _currentAddress = 'Chưa xác định vị trí';
+          }
         });
       }
+    }
+  }
 
+  Future<void> _reverseGeocode(double lat, double lng) async {
+    final fallbackCoords = '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
+    try {
       final url = Uri.parse(
-          'https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.latitude}&lon=${pos.longitude}&zoom=18&addressdetails=1');
-      
-      final response = await http.get(url, headers: {
-        'User-Agent': 'paw_sos_app', 
-      });
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1',
+      );
+      final response = await http
+          .get(url, headers: {'User-Agent': 'paw_sos_app'})
+          .timeout(const Duration(seconds: 5));
+
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final address = data['address'];
-        
+
         if (address != null) {
           final road = address['road'] ?? address['pedestrian'];
           final suburb = address['suburb'] ?? address['quarter'] ?? address['neighbourhood'];
           final city = address['city'] ?? address['town'] ?? address['county'] ?? address['state'];
-          
-          List<String> parts = [];
-          if (road != null) parts.add(road);
-          if (suburb != null) parts.add(suburb);
-          if (city != null) parts.add(city);
-          
-          String finalAddress = parts.join(', ');
-          
-          if (mounted) {
-            setState(() {
-              _currentAddress = finalAddress.isNotEmpty ? finalAddress : 'Khu vực không xác định';
-            });
-          }
+
+          final parts = <String>[];
+          if (road != null) parts.add(road.toString());
+          if (suburb != null) parts.add(suburb.toString());
+          if (city != null) parts.add(city.toString());
+
+          final finalAddress = parts.join(', ');
+          setState(() {
+            _currentAddress = finalAddress.isNotEmpty ? finalAddress : fallbackCoords;
+          });
+          return;
         }
-      } else {
-        if (mounted) setState(() => _currentAddress = 'Lỗi dịch địa chỉ');
       }
-    } catch (e) {
-      if (mounted) setState(() => _currentAddress = 'Chưa xác định vị trí');
+      setState(() => _currentAddress = fallbackCoords);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _currentAddress = fallbackCoords);
+      }
     }
+  }
+
+  Future<void> _reloadHome() async {
+    final rescueBloc = context.read<RescueBloc>();
+    rescueBloc.add(LoadRadarReports());
+    context.read<NotificationBloc>().add(StartListeningNotifications());
+    await Future.wait([
+      _fetchCurrentLocation(forceRefresh: true),
+      rescueBloc.stream
+          .firstWhere((s) => !s.isLoadingRadar)
+          .timeout(const Duration(seconds: 6), onTimeout: () => rescueBloc.state),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radarRadiusKm = context.watch<AppSettingsBloc>().state.radarRadiusKm;
+
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      body: CustomScrollView(
-        slivers: [
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: RefreshIndicator(
+        onRefresh: _reloadHome,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           SliverAppBar(
             expandedHeight: 120,
             floating: true,
@@ -281,13 +330,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   
                   BlocBuilder<RescueBloc, RescueState>(
                     builder: (context, state) {
-                      if (state is RescueLoading) {
-                        return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))));
-                      }
+                      final openReports = state.reports.where((r) => r.status == 'OPEN').toList();
+                      final recentReports = (radarRadiusKm <= 0 || _isLocating)
+                          ? openReports
+                          : openReports.where((r) {
+                              if (r.noiseLat == null || r.noiseLng == null) return true;
+                              final distKm = const Distance().as(
+                                LengthUnit.Kilometer,
+                                _myLocation,
+                                LatLng(r.noiseLat!, r.noiseLng!),
+                              );
+                              return distKm <= radarRadiusKm;
+                            }).toList();
 
-                      List<AnimalReportModel> recentReports = [];
-                      if (state is RadarLoaded) {
-                        recentReports = state.reports.where((r) => r.status == 'OPEN').toList();
+                      if (state.isLoadingRadar && recentReports.isEmpty) {
+                        return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))));
                       }
 
                       if (recentReports.isEmpty) {
@@ -325,12 +382,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                     }
                   ),
-                  const SizedBox(height: 40), 
+                  const SizedBox(height: 40),
                 ],
               ),
             ),
           ),
         ],
+        ),
       ),
     );
   }

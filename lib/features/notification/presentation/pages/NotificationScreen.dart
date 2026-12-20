@@ -1,96 +1,233 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/features/adoption/presentation/pages/activity_history_screen.dart';
+import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/profile/presentation/pages/trust_score_history_screen.dart';
+import 'package:paw_sos/screen/start/profile/kyc_screen.dart';
 import '../bloc/noti_bloc.dart';
 import '../bloc/noti_state.dart';
 import '../bloc/noti_event.dart';
-class NotificationScreen extends StatelessWidget {
+
+class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
 
   @override
+  State<NotificationScreen> createState() => _NotificationScreenState();
+}
+
+class _NotificationScreenState extends State<NotificationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final currentState = context.read<NotificationBloc>().state;
+    if (currentState is NotificationInitial || currentState is NotificationError) {
+      context.read<NotificationBloc>().add(StartListeningNotifications());
+    }
+  }
+
+  Future<void> _reloadNotifications() async {
+    context.read<NotificationBloc>().add(StartListeningNotifications());
+    await Future.delayed(const Duration(milliseconds: 400));
+  }
+
+  void _handleNotificationTap(NotificationModel notif) {
+    if (!notif.isRead) {
+      context.read<NotificationBloc>().add(MarkAsReadEvent(notif.id));
+    }
+
+    final upperType = notif.type.toUpperCase();
+    if (upperType == 'KYC') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const KycScreen()));
+    } else if (upperType == 'PENALTY') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const TrustScoreHistoryScreen()),
+      );
+    } else if (upperType == 'RESCUE' || (notif.reportId != null && notif.reportId!.isNotEmpty)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActivityHistoryScreen()),
+      );
+    }
+  }
+
+  (IconData, Color) _iconForType(String type) {
+    switch (type.toUpperCase()) {
+      case 'RESCUE':
+        return (Icons.local_hospital, Colors.red);
+      case 'PENALTY':
+        return (Icons.gavel_rounded, Colors.deepOrange);
+      case 'KYC':
+        return (Icons.verified_user_outlined, Colors.teal);
+      default:
+        return (Icons.notifications_active_outlined, Colors.blue);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: theme.cardColor,
         elevation: 1,
-        shadowColor: Colors.black12,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Thông báo', style: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold)),
+        title: const Text('Thông báo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        actions: [
+          BlocBuilder<NotificationBloc, NotificationState>(
+            builder: (context, state) {
+              final hasUnread = state is NotificationLoaded &&
+                  state.notifications.any((n) => !n.isRead);
+              if (!hasUnread) return const SizedBox.shrink();
+              return TextButton.icon(
+                onPressed: () {
+                  context.read<NotificationBloc>().add(MarkAllAsReadEvent());
+                },
+                icon: const Icon(Icons.done_all, size: 18),
+                label: const Text('Đọc tất cả', style: TextStyle(fontSize: 12)),
+              );
+            },
+          ),
+        ],
       ),
-      body: BlocBuilder<NotificationBloc, NotificationState>(
-        builder: (context, state) {
-          if (state is NotificationLoading) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E)));
-          } 
-          
-          if (state is NotificationLoaded) {
-            final notifications = state.notifications;
-            
-            if (notifications.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.notifications_off, size: 64, color: Colors.grey.shade300),
-                    const SizedBox(height: 16),
-                    Text('Chưa có thông báo nào', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+      body: RefreshIndicator(
+        onRefresh: _reloadNotifications,
+        child: BlocBuilder<NotificationBloc, NotificationState>(
+          builder: (context, state) {
+            if (state is NotificationLoading) {
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(height: 140),
+                  Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))),
+                ],
               );
             }
 
-            return ListView.separated(
-              itemCount: notifications.length,
-              separatorBuilder: (context, index) => const Divider(height: 1, color: Colors.black12, indent: 70),
-              itemBuilder: (context, index) {
-                final notif = notifications[index];
-                
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  tileColor: notif.isRead ? Colors.transparent : Colors.red.shade50.withOpacity(0.5),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: notif.type == 'RESCUE' ? Colors.red.shade100 : Colors.blue.shade100,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      notif.type == 'RESCUE' ? Icons.local_hospital : Icons.info, 
-                      color: notif.type == 'RESCUE' ? Colors.red.shade600 : Colors.blue.shade600,
-                      size: 20,
+            if (state is NotificationError) {
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 120),
+                  Center(child: Text(state.message, style: const TextStyle(color: Colors.red))),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: _reloadNotifications,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Tải lại'),
                     ),
                   ),
-                  title: Row(
-                    children: [
-                      Expanded(child: Text(notif.title, style: TextStyle(fontWeight: notif.isRead ? FontWeight.w500 : FontWeight.bold, fontSize: 14))),
-                      if (!notif.isRead) Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
-                    ],
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 4),
-                      Text(notif.body, style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
-                      const SizedBox(height: 4),
-                      Text(notif.timeAgo, style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
-                    ],
-                  ),
-                  onTap: () {
-                    if (!notif.isRead) {
-                      context.read<NotificationBloc>().add(MarkAsReadEvent(notif.id));
-                    }
-                  },
+                ],
+              );
+            }
+
+            if (state is NotificationLoaded) {
+              final notifications = state.notifications;
+
+              if (notifications.isEmpty) {
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    const SizedBox(height: 140),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.notifications_off,
+                          size: 64,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Chưa có thông báo nào',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 );
-              },
-            );
-          }
-          
-          return const SizedBox.shrink();
-        },
+              }
+
+              return ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemCount: notifications.length,
+                separatorBuilder: (context, index) => Divider(
+                  height: 1,
+                  color: theme.dividerColor.withValues(alpha: 0.15),
+                  indent: 70,
+                ),
+                itemBuilder: (context, index) {
+                  final notif = notifications[index];
+                  final (iconData, iconColor) = _iconForType(notif.type);
+
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    tileColor: notif.isRead
+                        ? Colors.transparent
+                        : theme.colorScheme.primary.withValues(alpha: 0.08),
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(iconData, color: iconColor, size: 20),
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notif.title,
+                            style: TextStyle(
+                              fontWeight: notif.isRead ? FontWeight.w500 : FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        if (!notif.isRead)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                          ),
+                      ],
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 4),
+                        Text(
+                          notif.body,
+                          style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          notif.timeAgo,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: () => _handleNotificationTap(notif),
+                  );
+                },
+              );
+            }
+
+            return ListView(physics: const AlwaysScrollableScrollPhysics());
+          },
+        ),
       ),
     );
   }

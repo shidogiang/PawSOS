@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
@@ -13,14 +13,22 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/message/presentation/pages/chat_screen.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
 import 'package:paw_sos/screen/main_function/contact/call_screen.dart';
 import 'rescue_confirmation_screen.dart';
 
 class ActiveRescueScreen extends StatefulWidget {
   final AnimalReportModel mission;
+  final LatLng? initialStartLocation;
 
-  const ActiveRescueScreen({super.key, required this.mission});
+  const ActiveRescueScreen({
+    super.key,
+    required this.mission,
+    this.initialStartLocation,
+  });
 
   @override
   State<ActiveRescueScreen> createState() => _ActiveRescueScreenState();
@@ -28,18 +36,38 @@ class ActiveRescueScreen extends StatefulWidget {
 
 class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
   final MapController _mapController = MapController();
-  
+
+  LatLng? _startLocation;
   LatLng? _rescuerLocation;
   LatLng? _animalExactLocation;
   List<LatLng> _routePoints = [];
-  
+
   bool _isLoading = true;
+  bool _isCheckingCancelGps = false;
   String _distanceStr = 'Đang tính...';
   String _durationStr = '-- phút';
+  String _reporterName = 'Người báo cáo';
+  String? _reporterPhone;
 
   @override
   void initState() {
     super.initState();
+    // Khôi phục tọa độ ban đầu lúc nhận ca từ tham số / DB / bộ nhớ RescueBloc
+    if (widget.initialStartLocation != null) {
+      _startLocation = widget.initialStartLocation;
+    } else if (widget.mission.rescuerStartLat != null &&
+        widget.mission.rescuerStartLng != null) {
+      _startLocation = LatLng(
+        widget.mission.rescuerStartLat!,
+        widget.mission.rescuerStartLng!,
+      );
+    } else {
+      _startLocation = context
+          .read<RescueBloc>()
+          .state
+          .missionStartLocations[widget.mission.id];
+    }
+
     // Delay 600ms để màn hình trượt ra xong xuôi mới gọi GPS, chống giật lag UI
     Future.delayed(const Duration(milliseconds: 600), () {
       if (mounted) _initializeTacticalMap();
@@ -48,45 +76,61 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
 
   Future<void> _initializeTacticalMap() async {
     try {
-      // lấy tọa độ gps
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (serviceEnabled) {
-        LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        
-        if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
-          try {
-            // Lấy GPS không cần giới hạn thời gian, máy sẽ tự rà vệ tinh
-            Position pos = await Geolocator.getCurrentPosition(
-              desiredAccuracy: LocationAccuracy.high,
-            );
-            _rescuerLocation = LatLng(pos.latitude, pos.longitude);
-          } catch (e) {
-            debugPrint("Lỗi lấy GPS: $e");
-          }
-        }
+      // Lấy tọa độ GPS đa tầng (có timeout ngắn + fallback LocationManager trên Android)
+      final locResult = await LocationService.instance.getCurrentLocation(
+        highAccuracy: true,
+        forceRefresh: false,
+      );
+      if (locResult.isSuccess && locResult.position != null) {
+        _rescuerLocation = LatLng(
+          locResult.position!.latitude,
+          locResult.position!.longitude,
+        );
       }
 
       // Fallback về tọa độ mặc định nếu tắt GPS
       _rescuerLocation ??= const LatLng(10.762622, 106.660172);
+      // Nếu chưa có tọa độ xuất phát từ lúc bấm nhận ca, ghi nhận vị trí GPS ban đầu ngay lúc vào màn hình
+      _startLocation ??= _rescuerLocation;
 
-      // lấy tọa độ thú cưng
+      // Tải thông tin liên hệ thật của Người báo cáo (phục vụ gọi điện / gọi Wi-Fi & chat)
+      if (widget.mission.reporterId.isNotEmpty) {
+        try {
+          final userRow = await Supabase.instance.client
+              .from('users')
+              .select('full_name, phone_number')
+              .eq('id', widget.mission.reporterId)
+              .maybeSingle();
+          if (userRow != null) {
+            final name = userRow['full_name']?.toString().trim();
+            final phone = userRow['phone_number']?.toString().trim();
+            if (name != null && name.isNotEmpty) _reporterName = name;
+            if (phone != null && phone.isNotEmpty) _reporterPhone = phone;
+          }
+        } catch (e) {
+          debugPrint('Lỗi tải thông tin Người báo cáo: $e');
+        }
+      }
+
+      // Lấy tọa độ thật thú cưng từ bảng chuẩn report_locations_secure
       try {
         final response = await Supabase.instance.client
-            .from('secure_report_locations')
-            .select()
+            .from('report_locations_secure')
+            .select('exact_lat, exact_lng')
             .eq('report_id', widget.mission.id)
-            .single();
+            .maybeSingle();
 
-        _animalExactLocation = LatLng(
-          (response['exact_lat'] as num).toDouble(),
-          (response['exact_lng'] as num).toDouble(),
-        );
+        if (response != null && response['exact_lat'] != null && response['exact_lng'] != null) {
+          _animalExactLocation = LatLng(
+            (response['exact_lat'] as num).toDouble(),
+            (response['exact_lng'] as num).toDouble(),
+          );
+        } else {
+          _animalExactLocation = LatLng(widget.mission.noiseLat ?? 10.762622, widget.mission.noiseLng ?? 106.660172);
+        }
       } catch (e) {
         debugPrint("Lỗi RLS Két sắt: $e");
-        _animalExactLocation = LatLng(widget.mission.noiseLat ?? 10.77, widget.mission.noiseLng ?? 106.65);
+        _animalExactLocation = LatLng(widget.mission.noiseLat ?? 10.762622, widget.mission.noiseLng ?? 106.660172);
       }
 
       // vẽ đường đi 
@@ -110,10 +154,10 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
     final start = '${_rescuerLocation!.longitude},${_rescuerLocation!.latitude}';
     final end = '${_animalExactLocation!.longitude},${_animalExactLocation!.latitude}';
     
-    final url = Uri.parse('http://router.project-osrm.org/route/v1/driving/$start;$end?overview=full&geometries=geojson');
+    final url = Uri.parse('https://router.project-osrm.org/route/v1/driving/$start;$end?overview=full&geometries=geojson');
 
     try {
-      final response = await http.get(url);
+      final response = await http.get(url).timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final routes = data['routes'] as List;
@@ -157,22 +201,157 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
     }
   }
 
-  void _showCancelDialog(BuildContext context) {
+  Future<LatLng> _captureCurrentLocationForCancel() async {
+    try {
+      final result = await LocationService.instance.getCurrentLocation(
+        highAccuracy: true,
+        forceRefresh: true,
+      );
+      if (result.isSuccess && result.position != null) {
+        return LatLng(result.position!.latitude, result.position!.longitude);
+      }
+    } catch (e) {
+      debugPrint('Lỗi lấy GPS live lúc hủy: $e');
+    }
+    return _rescuerLocation ?? const LatLng(10.762622, 106.660172);
+  }
+
+  Future<void> _showCancelDialog(BuildContext context) async {
+    if (_isCheckingCancelGps) return;
+    setState(() => _isCheckingCancelGps = true);
+
+    // Tự động lấy vị trí GPS hiện tại của Hiệp sĩ trước khi hủy cứu hộ
+    final currentCancelLocation = await _captureCurrentLocationForCancel();
+    if (!mounted) return;
+    setState(() {
+      _isCheckingCancelGps = false;
+      _rescuerLocation = currentCancelLocation;
+    });
+
+    final startLoc = _startLocation ?? currentCancelLocation;
+    final movedMeters = const Distance().as(
+      LengthUnit.Meter,
+      startLoc,
+      currentCancelLocation,
+    );
+    final isEnRoute = movedMeters >= 50.0;
+    final reasonCtrl = TextEditingController();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(children: [Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28), SizedBox(width: 8), Text('Hủy cứu hộ?')]),
-        content: const Text('Bạn có chắc chắn muốn hủy nhiệm vụ này không?'),
+        title: Row(
+          children: [
+            Icon(
+              isEnRoute ? Icons.gpp_bad_rounded : Icons.warning_amber_rounded,
+              color: isEnRoute ? Colors.red : Colors.orange,
+              size: 28,
+            ),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Xác minh GPS & Hủy cứu hộ')),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'ĐỐI CHIẾU VỊ TRÍ TỰ ĐỘNG (ANTI-ABANDON)',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '• Xuất phát: ${startLoc.latitude.toStringAsFixed(5)}, ${startLoc.longitude.toStringAsFixed(5)}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    Text(
+                      '• Hiện tại:  ${currentCancelLocation.latitude.toStringAsFixed(5)}, ${currentCancelLocation.longitude.toStringAsFixed(5)}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: 50 m)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: isEnRoute ? Colors.red.shade700 : Colors.green.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isEnRoute ? Colors.red.shade50 : Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isEnRoute ? Colors.red.shade200 : Colors.orange.shade200,
+                  ),
+                ),
+                child: Text(
+                  isEnRoute
+                      ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ 50m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ -15 ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
+                      : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < 50m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isEnRoute ? Colors.red.shade900 : Colors.orange.shade900,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Lý do hủy nhiệm vụ (Tùy chọn)',
+                  hintText: 'VD: Xe hỏng giữa đường, không liên lạc được...',
+                ),
+              ),
+            ],
+          ),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('QUAY LẠI', style: TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('QUAY LẠI', style: TextStyle(color: Colors.grey)),
+          ),
           ElevatedButton(
             onPressed: () {
-              Navigator.pop(ctx); 
-              context.read<RescueBloc>().add(CancelMissionEvent(widget.mission.id));
+              Navigator.pop(ctx);
+              context.read<RescueBloc>().add(
+                    CancelMissionEvent(
+                      widget.mission.id,
+                      cancelLat: currentCancelLocation.latitude,
+                      cancelLng: currentCancelLocation.longitude,
+                      fallbackStartLat: startLoc.latitude,
+                      fallbackStartLng: startLoc.longitude,
+                      reason: reasonCtrl.text.trim(),
+                    ),
+                  );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('ĐỒNG Ý HỦY', style: TextStyle(fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              minimumSize: const Size(0, 42),
+            ),
+            child: Text(
+              isEnRoute ? 'HỦY (-15 ĐIỂM)' : 'ĐỒNG Ý HỦY',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -182,17 +361,36 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<RescueBloc, RescueState>(
+      listenWhen: (prev, curr) => prev.actionNonce != curr.actionNonce,
       listener: (context, state) {
-        if (state is RescueMissionCanceled) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+
+        if (state.actionStatus == RescueActionStatus.canceled &&
+            state.lastActionReportId == widget.mission.id) {
+          final isEnRoute = state.lastCancelResult?.isEnRoute == true;
+          final msg = state.actionMessage ?? 'Đã hủy nhiệm vụ!';
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Đã hủy nhiệm vụ!'), backgroundColor: Colors.orange)
+            SnackBar(
+              content: Text(msg),
+              backgroundColor: isEnRoute ? Colors.red.shade700 : Colors.orange,
+              duration: const Duration(seconds: 4),
+            ),
           );
-          Navigator.pop(context); 
-          context.read<RescueBloc>().add(LoadRadarReports());
-        } else if (state is RescueError) {
-           ScaffoldMessenger.of(context).showSnackBar(
-             SnackBar(content: Text('Lỗi: ${state.message}'), backgroundColor: Colors.red)
-           );
+          final rescueBloc = context.read<RescueBloc>();
+          final profileBloc = context.read<ProfileBloc>();
+          rescueBloc.add(ClearRescueActionFeedback());
+          rescueBloc.add(LoadRadarReports());
+          profileBloc.add(LoadProfileData());
+          Navigator.pop(context);
+        } else if (state.actionStatus == RescueActionStatus.error &&
+            state.actionMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Lỗi: ${state.actionMessage!}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          context.read<RescueBloc>().add(ClearRescueActionFeedback());
         }
       },
       child: Scaffold(
@@ -246,24 +444,56 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
               top: 50, left: 16, right: 16,
               child: Row(
                 children: [
-                  CircleAvatar(backgroundColor: Colors.white.withOpacity(0.9), child: IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => _showCancelDialog(context))),
-                  const SizedBox(width: 12),
+                  CircleAvatar(
+                    backgroundColor: Colors.white.withOpacity(0.95),
+                    child: _isCheckingCancelGps
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                          )
+                        : IconButton(
+                            tooltip: 'Hủy cứu hộ (đối chiếu GPS)',
+                            icon: const Icon(Icons.close, color: Colors.red),
+                            onPressed: () => _showCancelDialog(context),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(color: Colors.white.withOpacity(0.95), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.green.shade400)),
                       child: Row(
                         children: [
                           const Icon(Icons.directions_run, color: Colors.green), const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('ĐANG TRONG NHIỆM VỤ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 12)),
-                              if (!_isLoading) Text('Cách đích $_distanceStr • $_durationStr', style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('ĐANG TRONG NHIỆM VỤ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 12)),
+                                if (!_isLoading) Text('Cách đích $_distanceStr • $_durationStr', style: const TextStyle(fontSize: 10, color: Colors.black54), overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  CircleAvatar(
+                    backgroundColor: Colors.white.withOpacity(0.95),
+                    child: IconButton(
+                      tooltip: 'Khiếu nại sai GPS / Báo giả',
+                      icon: const Icon(Icons.flag_rounded, color: Colors.deepOrange),
+                      onPressed: () {
+                        showReportDisputeSheet(
+                          context,
+                          reportId: widget.mission.id,
+                          reportTitle: widget.mission.title,
+                          accusedUserId: widget.mission.reporterId,
+                          accusedLabel: 'Người báo cáo',
+                          defaultDisputeType: 'GPS_MISMATCH',
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -273,13 +503,21 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
             Positioned(
               bottom: 0, left: 0, right: 0,
               child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24)), boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, -5))]),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, -5))],
+                ),
                 child: SafeArea(
                   top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  child: RefreshIndicator(
+                    onRefresh: _initializeTacticalMap,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                       Row(
                         children: [
                           ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(widget.mission.imageUrl, width: 50, height: 50, fit: BoxFit.cover)),
@@ -298,7 +536,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                       const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                        decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.blue.shade100)),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.blue.withOpacity(0.25)),
+                        ),
                         child: Row(
                           children: [
                             CircleAvatar(backgroundColor: Colors.blue.shade200, radius: 18, child: const Icon(Icons.person, color: Colors.white, size: 20)),
@@ -307,14 +549,47 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Người báo cáo', style: TextStyle(fontSize: 11, color: Colors.blue.shade800, fontWeight: FontWeight.w600)),
-                                  const Text('Chạm để gọi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                  Text(
+                                    'Người báo cáo',
+                                    style: TextStyle(fontSize: 11, color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    _reporterName,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ],
                               ),
                             ),
-                            IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(reporterName: 'Người báo cáo', reportId: widget.mission.id))), icon: const Icon(Icons.chat_bubble_rounded, color: Colors.blue, size: 20), style: IconButton.styleFrom(backgroundColor: Colors.white, shadowColor: Colors.black12, elevation: 1)),
+                            IconButton(
+                              tooltip: 'Nhắn tin / Gửi ảnh & GPS',
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ChatScreen(
+                                    reporterName: _reporterName,
+                                    reportId: widget.mission.id,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.chat_bubble_rounded, color: Colors.blue, size: 20),
+                              style: IconButton.styleFrom(backgroundColor: Theme.of(context).cardColor, shadowColor: Colors.black12, elevation: 1),
+                            ),
                             const SizedBox(width: 8),
-                            IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CallScreen(reporterName: 'Reporter'))), icon: const Icon(Icons.phone_in_talk, color: Colors.green, size: 20), style: IconButton.styleFrom(backgroundColor: Colors.white, shadowColor: Colors.black12, elevation: 1)),
+                            IconButton(
+                              tooltip: 'Gọi điện / Gọi Wi-Fi',
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => CallScreen(
+                                    reporterName: _reporterName,
+                                    phoneNumber: _reporterPhone,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.phone_in_talk, color: Colors.green, size: 20),
+                              style: IconButton.styleFrom(backgroundColor: Theme.of(context).cardColor, shadowColor: Colors.black12, elevation: 1),
+                            ),
                           ],
                         ),
                       ),
@@ -344,6 +619,8 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                         ],
                       )
                     ],
+                  ),
+                    ),
                   ),
                 ),
               ),
