@@ -9,7 +9,7 @@ import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
 import 'dart:convert';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../report/data/models/AnimalReportModel.dart';
@@ -35,6 +35,7 @@ class ActiveRescueScreen extends StatefulWidget {
 }
 
 class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
+  static const LatLng _defaultMapCenter = LatLng(10.762622, 106.660172);
   final MapController _mapController = MapController();
 
   LatLng? _startLocation;
@@ -88,10 +89,10 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
         );
       }
 
-      // Fallback về tọa độ mặc định nếu tắt GPS
-      _rescuerLocation ??= const LatLng(10.762622, 106.660172);
-      // Nếu chưa có tọa độ xuất phát từ lúc bấm nhận ca, ghi nhận vị trí GPS ban đầu ngay lúc vào màn hình
-      _startLocation ??= _rescuerLocation;
+      // Không gán tọa độ cứng Q.10 khi GPS tắt/lỗi để tránh vẽ sai lộ trình hoặc phạt oan khi hủy ca
+      if (_rescuerLocation != null) {
+        _startLocation ??= _rescuerLocation;
+      }
 
       // Tải thông tin liên hệ thật của Người báo cáo (phục vụ gọi điện / gọi Wi-Fi & chat)
       if (widget.mission.reporterId.isNotEmpty) {
@@ -125,12 +126,14 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
             (response['exact_lat'] as num).toDouble(),
             (response['exact_lng'] as num).toDouble(),
           );
-        } else {
-          _animalExactLocation = LatLng(widget.mission.noiseLat ?? 10.762622, widget.mission.noiseLng ?? 106.660172);
+        } else if (widget.mission.noiseLat != null && widget.mission.noiseLng != null) {
+          _animalExactLocation = LatLng(widget.mission.noiseLat!, widget.mission.noiseLng!);
         }
       } catch (e) {
         debugPrint("Lỗi RLS Két sắt: $e");
-        _animalExactLocation = LatLng(widget.mission.noiseLat ?? 10.762622, widget.mission.noiseLng ?? 106.660172);
+        if (widget.mission.noiseLat != null && widget.mission.noiseLng != null) {
+          _animalExactLocation = LatLng(widget.mission.noiseLat!, widget.mission.noiseLng!);
+        }
       }
 
       // vẽ đường đi 
@@ -190,18 +193,18 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
 
   Future<void> _launchGoogleMaps() async {
     if (_animalExactLocation == null) return;
-    final lat = _animalExactLocation!.latitude;
-    final lng = _animalExactLocation!.longitude;
-    final url = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=two-wheeler');
-    
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không thể mở Google Maps trên máy này')));
+    final ok = await ExternalLauncher.openGoogleMapsDirections(
+      destLat: _animalExactLocation!.latitude,
+      destLng: _animalExactLocation!.longitude,
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở Google Maps trên máy này')),
+      );
     }
   }
 
-  Future<LatLng> _captureCurrentLocationForCancel() async {
+  Future<LatLng?> _captureCurrentLocationForCancel() async {
     try {
       final result = await LocationService.instance.getCurrentLocation(
         highAccuracy: true,
@@ -213,28 +216,34 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
     } catch (e) {
       debugPrint('Lỗi lấy GPS live lúc hủy: $e');
     }
-    return _rescuerLocation ?? const LatLng(10.762622, 106.660172);
+    // Chỉ fallback về vị trí GPS thật đã định vị trong phiên (nếu có); tuyệt đối không dùng tọa độ cứng Q.10
+    return _rescuerLocation;
   }
 
   Future<void> _showCancelDialog(BuildContext context) async {
     if (_isCheckingCancelGps) return;
     setState(() => _isCheckingCancelGps = true);
 
-    // Tự động lấy vị trí GPS hiện tại của Hiệp sĩ trước khi hủy cứu hộ
+    // Tự động lấy vị trí GPS thật hiện tại của Hiệp sĩ trước khi hủy cứu hộ
     final currentCancelLocation = await _captureCurrentLocationForCancel();
     if (!mounted) return;
     setState(() {
       _isCheckingCancelGps = false;
-      _rescuerLocation = currentCancelLocation;
+      if (currentCancelLocation != null) {
+        _rescuerLocation = currentCancelLocation;
+      }
     });
 
     final startLoc = _startLocation ?? currentCancelLocation;
-    final movedMeters = const Distance().as(
-      LengthUnit.Meter,
-      startLoc,
-      currentCancelLocation,
-    );
-    final isEnRoute = movedMeters >= 50.0;
+    final hasValidCoords = startLoc != null && currentCancelLocation != null;
+    final movedMeters = hasValidCoords
+        ? const Distance().as(
+            LengthUnit.Meter,
+            startLoc,
+            currentCancelLocation,
+          )
+        : 0.0;
+    final isEnRoute = hasValidCoords && movedMeters >= 50.0;
     final reasonCtrl = TextEditingController();
 
     showDialog(
@@ -272,16 +281,22 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '• Xuất phát: ${startLoc.latitude.toStringAsFixed(5)}, ${startLoc.longitude.toStringAsFixed(5)}',
+                      startLoc != null
+                          ? '• Xuất phát: ${startLoc.latitude.toStringAsFixed(5)}, ${startLoc.longitude.toStringAsFixed(5)}'
+                          : '• Xuất phát: Chưa ghi nhận GPS',
                       style: const TextStyle(fontSize: 12),
                     ),
                     Text(
-                      '• Hiện tại:  ${currentCancelLocation.latitude.toStringAsFixed(5)}, ${currentCancelLocation.longitude.toStringAsFixed(5)}',
+                      currentCancelLocation != null
+                          ? '• Hiện tại:  ${currentCancelLocation.latitude.toStringAsFixed(5)}, ${currentCancelLocation.longitude.toStringAsFixed(5)}'
+                          : '• Hiện tại:  Không đo được tín hiệu GPS',
                       style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: 50 m)',
+                      hasValidCoords
+                          ? '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: 50 m)'
+                          : '• Quãng đường: Không thể đo do mất tín hiệu GPS',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -302,9 +317,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   ),
                 ),
                 child: Text(
-                  isEnRoute
-                      ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ 50m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ -15 ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
-                      : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < 50m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
+                  !hasValidCoords
+                      ? 'ℹ️ Hiện không lấy được tín hiệu GPS để đo khoảng cách. Hệ thống sẽ không dùng tọa độ giả và chỉ ghi cảnh cáo (0 điểm) rồi mở lại ca trên Radar.'
+                      : isEnRoute
+                          ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ 50m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ -15 ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
+                          : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < 50m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
                   style: TextStyle(
                     fontSize: 12,
                     color: isEnRoute ? Colors.red.shade900 : Colors.orange.shade900,
@@ -336,10 +353,10 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
               context.read<RescueBloc>().add(
                     CancelMissionEvent(
                       widget.mission.id,
-                      cancelLat: currentCancelLocation.latitude,
-                      cancelLng: currentCancelLocation.longitude,
-                      fallbackStartLat: startLoc.latitude,
-                      fallbackStartLng: startLoc.longitude,
+                      cancelLat: currentCancelLocation?.latitude,
+                      cancelLng: currentCancelLocation?.longitude,
+                      fallbackStartLat: startLoc?.latitude,
+                      fallbackStartLng: startLoc?.longitude,
                       reason: reasonCtrl.text.trim(),
                     ),
                   );
@@ -403,7 +420,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   : FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
-                        initialCenter: _rescuerLocation ?? const LatLng(10.762622, 106.660172),
+                        initialCenter: _rescuerLocation ?? _animalExactLocation ?? _defaultMapCenter,
                         initialZoom: 15.0,
                       ),
                       children: [
@@ -426,10 +443,19 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                               ),
                             if (_animalExactLocation != null)
                               Marker(
-                                point: _animalExactLocation!, width: 60, height: 60,
+                                point: _animalExactLocation!, width: 76, height: 62,
                                 child: Column(
                                   children: [
-                                    Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)), child: const Text('4m', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold))),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                      decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)),
+                                      child: Text(
+                                        _distanceStr != 'Đang tính...' ? _distanceStr : 'Vị trí bé',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
                                     const Icon(Icons.location_on, color: Colors.red, size: 40),
                                   ],
                                 ),

@@ -27,8 +27,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const LatLng _defaultMapCenter = LatLng(10.762622, 106.660172);
   String _currentAddress = 'Đang định vị...';
-  LatLng _myLocation = const LatLng(10.762622, 106.660172); // Tọa độ mặc định
+  LatLng? _myLocation;
   bool _isLocating = true;
 
   @override
@@ -286,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (!_isLocating)
                               FlutterMap(
                                 options: MapOptions(
-                                  initialCenter: _myLocation,
+                                  initialCenter: _myLocation ?? _defaultMapCenter,
                                   initialZoom: 15.0,
                                   interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
                                 ),
@@ -295,14 +296,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                     userAgentPackageName: 'com.paw_sos.app',
                                   ),
-                                  MarkerLayer(
-                                    markers: [
-                                      Marker(
-                                        point: _myLocation, width: 40, height: 40,
-                                        child: const Icon(Icons.location_on, color: Color(0xFFF43F5E), size: 40),
-                                      )
-                                    ],
-                                  ),
+                                  if (_myLocation != null)
+                                    MarkerLayer(
+                                      markers: [
+                                        Marker(
+                                          point: _myLocation!, width: 40, height: 40,
+                                          child: const Icon(Icons.location_on, color: Color(0xFFF43F5E), size: 40),
+                                        )
+                                      ],
+                                    ),
                                 ],
                               )
                             else
@@ -331,13 +333,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   BlocBuilder<RescueBloc, RescueState>(
                     builder: (context, state) {
                       final openReports = state.reports.where((r) => r.status == 'OPEN').toList();
-                      final recentReports = (radarRadiusKm <= 0 || _isLocating)
+                      final myLoc = _myLocation;
+                      final recentReports = (radarRadiusKm <= 0 || _isLocating || myLoc == null)
                           ? openReports
                           : openReports.where((r) {
                               if (r.noiseLat == null || r.noiseLng == null) return true;
                               final distKm = const Distance().as(
                                 LengthUnit.Kilometer,
-                                _myLocation,
+                                myLoc,
                                 LatLng(r.noiseLat!, r.noiseLng!),
                               );
                               return distKm <= radarRadiusKm;
@@ -370,7 +373,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           itemCount: recentReports.length, 
                           itemBuilder: (context, index) {
                             return SOSItemCard(
-                              report: recentReports[index], 
+                              report: recentReports[index],
+                              userLocation: _myLocation,
                               onTap: () {
                                 Navigator.push(context, MaterialPageRoute(
                                   builder: (_) => RescueMapScreen(initialReport: recentReports[index]),

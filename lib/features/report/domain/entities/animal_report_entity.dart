@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:latlong2/latlong.dart';
 
 //  UI và BLoC chỉ giao tiếp với thằng này
 class AnimalReportEntity extends Equatable {
@@ -35,8 +36,27 @@ class AnimalReportEntity extends Equatable {
   });
 
   String get title => animalType;
-  
-  String get distance => '~ 2.5 km'; // Mock data
+
+  /// Tính khoảng cách thực tế (mét) từ vị trí người dùng đến vùng nhiễu của ca SOS.
+  /// Trả về `null` nếu chưa có GPS người dùng hoặc ca SOS chưa có tọa độ.
+  double? distanceMetersFrom(LatLng? userLocation) {
+    if (userLocation == null || noiseLat == null || noiseLng == null) {
+      return null;
+    }
+    return const Distance().as(
+      LengthUnit.Meter,
+      userLocation,
+      LatLng(noiseLat!, noiseLng!),
+    );
+  }
+
+  /// Chuỗi hiển thị khoảng cách thực tế (VD: `~ 350 m` hoặc `~ 1.4 km`).
+  String distanceLabelFrom(LatLng? userLocation) {
+    final meters = distanceMetersFrom(userLocation);
+    if (meters == null) return 'Chưa rõ vị trí';
+    if (meters < 1000) return '~ ${meters.round()} m';
+    return '~ ${(meters / 1000).toStringAsFixed(1)} km';
+  }
   
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);

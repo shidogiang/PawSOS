@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/features/vet_clinic/data/models/vet_clinic_model.dart';
 import 'package:paw_sos/features/vet_clinic/presentation/bloc/vet_clinic_bloc.dart';
 
@@ -27,28 +27,26 @@ class _VetClinicsScreenState extends State<VetClinicsScreen> {
         .timeout(const Duration(seconds: 10), onTimeout: () => bloc.state);
   }
 
-  Future<void> _launchExternal(Uri uri, String errorMsg) async {
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMsg)));
+  Future<void> _openGoogleSearchOpenVets(VetClinicState state) async {
+    final ok = await ExternalLauncher.openGoogleSearch('phòng khám thú y gần đây đang mở cửa');
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở Google Search trên trình duyệt thiết bị này.')),
+      );
     }
   }
 
-  void _openGoogleSearchOpenVets(VetClinicState state) {
-    final q = Uri.encodeComponent('phòng khám thú y gần đây đang mở cửa');
-    _launchExternal(
-      Uri.parse('https://www.google.com/search?q=$q'),
-      'Không thể mở Google Search trên trình duyệt.',
+  Future<void> _openGoogleMapsOpenVets(VetClinicState state) async {
+    final ok = await ExternalLauncher.openGoogleMapsSearch(
+      query: 'phòng khám thú y đang mở cửa',
+      lat: state.userLat,
+      lng: state.userLng,
     );
-  }
-
-  void _openGoogleMapsOpenVets(VetClinicState state) {
-    final q = Uri.encodeComponent('phòng khám thú y đang mở cửa');
-    final uri = (state.userLat != null && state.userLng != null)
-        ? Uri.parse('https://www.google.com/maps/search/$q/@${state.userLat},${state.userLng},14z')
-        : Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
-    _launchExternal(uri, 'Không thể mở Google Maps.');
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở Google Maps trên thiết bị này.')),
+      );
+    }
   }
 
   void _showAddCustomClinicDialog() {
@@ -233,6 +231,7 @@ class _VetClinicsScreenState extends State<VetClinicsScreen> {
 
   Widget _buildNearbyTab(BuildContext context, VetClinicState state) {
     final list = state.filteredNearby;
+    final theme = Theme.of(context);
 
     return RefreshIndicator(
       onRefresh: _reload,
@@ -240,6 +239,31 @@ class _VetClinicsScreenState extends State<VetClinicsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
+          if (state.userLat != null && state.userLng != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    state.isUsingFallbackLocation ? Icons.info_outline : Icons.gps_fixed,
+                    size: 14,
+                    color: state.isUsingFallbackLocation ? Colors.orange : Colors.green,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      state.isUsingFallbackLocation
+                          ? 'Đang quét API OpenStreetMap quanh tọa độ mặc định (thiết bị chưa cấp GPS)'
+                          : 'Đang quét API OpenStreetMap quanh GPS thật (${state.userLat!.toStringAsFixed(4)}, ${state.userLng!.toStringAsFixed(4)})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -488,38 +512,40 @@ class _VetClinicsScreenState extends State<VetClinicsScreen> {
               children: [
                 if (hasPhone)
                   OutlinedButton.icon(
-                    onPressed: () {
-                      final clean = clinic.phone.replaceAll(RegExp(r'[\s\-\.\(\)]'), '');
-                      _launchExternal(
-                        Uri(scheme: 'tel', path: clean),
-                        'Không thể mở trình gọi điện.',
-                      );
-                    },
+                    onPressed: () => ExternalLauncher.openPhoneCall(context, clinic.phone),
                     icon: const Icon(Icons.call, size: 15, color: Colors.green),
                     label: const Text('Gọi ngay', style: TextStyle(fontSize: 12)),
                   )
                 else
                   OutlinedButton.icon(
-                    onPressed: () {
-                      final q = Uri.encodeComponent('${clinic.name} ${clinic.address} số điện thoại');
-                      _launchExternal(
-                        Uri.parse('https://www.google.com/search?q=$q'),
-                        'Không thể mở Google Search.',
+                    onPressed: () async {
+                      final ok = await ExternalLauncher.openGoogleSearch(
+                        '${clinic.name} ${clinic.address} số điện thoại',
                       );
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Không thể mở Google Search.')),
+                        );
+                      }
                     },
                     icon: const Icon(Icons.search, size: 15),
                     label: const Text('Tìm SĐT trên Google', style: TextStyle(fontSize: 12)),
                   ),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    final uri = hasCoords
-                        ? Uri.parse(
-                            'https://www.google.com/maps/dir/?api=1&destination=${clinic.lat},${clinic.lng}',
+                  onPressed: () async {
+                    final ok = hasCoords
+                        ? await ExternalLauncher.openGoogleMapsDirections(
+                            destLat: clinic.lat!,
+                            destLng: clinic.lng!,
                           )
-                        : Uri.parse(
-                            'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${clinic.name} ${clinic.address}')}',
+                        : await ExternalLauncher.openGoogleMapsSearch(
+                            query: '${clinic.name} ${clinic.address}',
                           );
-                    _launchExternal(uri, 'Không thể mở Google Maps.');
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Không thể mở Google Maps.')),
+                      );
+                    }
                   },
                   icon: const Icon(Icons.directions_outlined, size: 15, color: Colors.blue),
                   label: const Text('Chỉ đường', style: TextStyle(fontSize: 12)),

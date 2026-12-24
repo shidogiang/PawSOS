@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:paw_sos/core/config/app_config.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/core/settings/app_settings_repository.dart';
 import 'package:paw_sos/core/theme/app_theme.dart';
-import 'package:paw_sos/features/admin/data/datasources/admin_remote_data_source.dart';
-import 'package:paw_sos/features/admin/presentation/bloc/admin_bloc.dart';
-import 'package:paw_sos/features/admin/presentation/pages/admin_main_screen.dart';
 import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
 import 'package:paw_sos/features/adoption/data/repositories/adoption_repository_impl.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_activity_stats_usecase.dart';
@@ -57,20 +55,30 @@ import 'package:paw_sos/features/rescue/domain/usecases/get_radar_reports_usecas
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/screen/start/main_tab_screen.dart';
 
+/// Entrypoint dành riêng cho Paws SOS User App.
+/// Build Android APK: `flutter build apk --release --flavor user -t lib/main.dart`
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppConfig.flavor = AppFlavor.user;
   try {
     await Supabase.initialize(
-      url: 'https://vtwqngkmizyqadmcmbmo.supabase.co',
-      publishableKey: 'sb_publishable_YpSYI-WhDMhyH9BVOIV_Hw_epowOCjy',
+      url: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabasePublishableKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SharedPreferencesLocalStorage(
+          persistSessionKey: supabasePersistSessionKey,
+        ),
+      ),
     );
-    debugPrint("Supabase initialized successfully");
+    debugPrint("Supabase initialized successfully (User App)");
   } catch (e) {
     debugPrint("Error initializing Supabase: $e");
   }
 
   final supabaseClient = Supabase.instance.client;
-  final settingsRepository = LocalFileAppSettingsRepository();
+  final settingsRepository = LocalFileAppSettingsRepository(
+    fileName: 'paw_sos_settings.json',
+  );
   final authRepository = AuthRepositoryImpl(AuthRemoteDataSourceImpl(supabaseClient));
   final reportRepository = ReportRepositoryImpl(ReportRemoteDataSourceImpl(supabaseClient));
   final rescueRepository = RescueRepositoryImpl(RescueRemoteDataSourceImpl(supabaseClient));
@@ -79,7 +87,6 @@ void main() async {
       NotificationRepositoryImpl(NotificationRemoteDataSourceImpl(supabaseClient));
   final chatRepository = ChatRepositoryImpl(ChatRemoteDataSourceImpl(supabaseClient));
   final profileRepository = ProfileRepositoryImpl(ProfileRemoteDataSourceImpl(supabaseClient));
-  final adminRemoteDataSource = AdminRemoteDataSourceImpl(supabaseClient);
 
   runApp(
     MultiBlocProvider(
@@ -148,7 +155,6 @@ void main() async {
             repository: VetClinicRepositoryImpl(),
           ),
         ),
-        BlocProvider(create: (_) => AdminBloc(remoteDataSource: adminRemoteDataSource)),
       ],
       child: const PawsSOSApp(),
     ),
@@ -206,7 +212,7 @@ class _UserSessionGateState extends State<_UserSessionGate> {
           .eq('id', session.user.id)
           .maybeSingle();
 
-      if (row == null || row['account_status'] != 'active') {
+      if (row == null || row['account_status'] != 'active' || row['role'] == 'admin') {
         await client.auth.signOut();
         if (mounted) setState(() => _target = const LoginScreen());
         return;
@@ -214,9 +220,7 @@ class _UserSessionGateState extends State<_UserSessionGate> {
 
       if (mounted) {
         setState(() {
-          _target = row['role'] == 'admin'
-              ? const AdminMainScreen()
-              : const MainTabScreen();
+          _target = const MainTabScreen();
         });
       }
     } catch (_) {

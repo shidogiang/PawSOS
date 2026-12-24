@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
 import '../../data/datasources/admin_remote_data_source.dart';
 import '../../data/models/admin_models.dart';
@@ -217,34 +217,65 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        exactPoint != null
-                            ? 'Tọa độ thật: ${exactPoint.latitude.toStringAsFixed(6)}, ${exactPoint.longitude.toStringAsFixed(6)}'
-                            : 'Đang hiển thị vùng nhiễu 500m (Chưa mở khóa két sắt)',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                    Text(
+                      exactPoint != null
+                          ? 'Tọa độ thật: ${exactPoint.latitude.toStringAsFixed(6)}, ${exactPoint.longitude.toStringAsFixed(6)}'
+                          : 'Đang hiển thị vùng nhiễu 500m (Chưa mở khóa két sắt)',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
-                    if (exactPoint != null)
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          final url = Uri.parse(
-                            'https://www.google.com/maps/search/?api=1&query=${exactPoint.latitude},${exactPoint.longitude}',
-                          );
-                          if (await canLaunchUrl(url)) {
-                            await launchUrl(url, mode: LaunchMode.externalApplication);
-                          }
-                        },
-                        icon: const Icon(Icons.open_in_new, size: 16),
-                        label: const Text('Google Maps', style: TextStyle(fontSize: 12)),
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            final target = exactPoint ?? noisePoint;
+                            ExternalLauncher.openGoogleMapsDirectionsWithFeedback(
+                              context,
+                              destLat: target.latitude,
+                              destLng: target.longitude,
+                              originLat: report.rescuerStartLat,
+                              originLng: report.rescuerStartLng,
+                            );
+                          },
+                          icon: const Icon(Icons.directions, size: 16),
+                          label: Text(
+                            exactPoint != null ? 'Lộ tuyến (Tọa độ thật)' : 'Lộ tuyến (Vùng 500m)',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
                         ),
-                      ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final target = exactPoint ?? noisePoint;
+                            final ok = await ExternalLauncher.openGoogleMapsLocation(
+                              target.latitude,
+                              target.longitude,
+                            );
+                            if (!ok && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Không thể mở Google Maps trên thiết bị này.'),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.open_in_new, size: 15),
+                          label: const Text('Xem ghim', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -796,6 +827,20 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                 icon: const Icon(Icons.map_outlined, size: 15),
                 label: const Text('Bản đồ', style: TextStyle(fontSize: 12)),
               ),
+              if (unlocked != null)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    ExternalLauncher.openGoogleMapsDirectionsWithFeedback(
+                      context,
+                      destLat: unlocked.exactLat,
+                      destLng: unlocked.exactLng,
+                      originLat: report.rescuerStartLat,
+                      originLng: report.rescuerStartLng,
+                    );
+                  },
+                  icon: const Icon(Icons.directions, size: 15, color: Colors.blue),
+                  label: const Text('Lộ tuyến Maps', style: TextStyle(fontSize: 12, color: Colors.blue)),
+                ),
               OutlinedButton.icon(
                 onPressed: () => _showReportAuditSheet(context, report),
                 icon: const Icon(Icons.forum_outlined, size: 15),

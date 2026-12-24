@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/core/utils/imageCompressHelper.dart';
 import 'package:paw_sos/features/message/data/models/MessageModel.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_bloc.dart';
@@ -181,11 +181,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _openMapsUrl(double lat, double lng) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
-    );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final ok = await ExternalLauncher.openGoogleMapsLocation(lat, lng);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở Google Maps trên thiết bị này.')),
+      );
     }
   }
 

@@ -38,7 +38,9 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
   String? _pendingAcceptReportId;
   LatLng? _pendingStartLocation;
 
-  LatLng _myLocation = const LatLng(10.762622, 106.660172); // Mặc định trước khi có GPS
+  // Chỉ dùng làm tâm camera bản đồ khi chưa có GPS thật; tuyệt đối không dùng làm tọa độ xuất phát nhận ca
+  static const LatLng _defaultMapCenter = LatLng(10.762622, 106.660172);
+  LatLng? _myLocation;
   bool _isLocating = true;
 
   @override
@@ -113,15 +115,17 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
   Future<void> _handleClaimRescue() async {
     if (_selectedReport == null) return;
 
-    // Ghi nhận tọa độ GPS ban đầu ngay lúc Hiệp sĩ nhận ca để đối chiếu nếu hủy giữa đường
-    LatLng startPoint = _myLocation;
+    // Ghi nhận tọa độ GPS THẬT ngay lúc Hiệp sĩ nhận ca để đối chiếu nếu hủy giữa đường.
+    // Tuyệt đối KHÔNG fallback về tọa độ cứng Q.10 (10.762622, 106.660172) để tránh phạt oan -15 điểm.
+    LatLng? startPoint = _myLocation;
+    LocationResult? gpsResult;
     try {
-      final result = await LocationService.instance.getCurrentLocation(
+      gpsResult = await LocationService.instance.getCurrentLocation(
         highAccuracy: true,
         forceRefresh: true,
       );
-      if (result.isSuccess && result.position != null) {
-        startPoint = LatLng(result.position!.latitude, result.position!.longitude);
+      if (gpsResult.isSuccess && gpsResult.position != null) {
+        startPoint = LatLng(gpsResult.position!.latitude, gpsResult.position!.longitude);
         if (mounted) {
           setState(() {
             _myLocation = startPoint;
@@ -130,10 +134,36 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
         }
       }
     } catch (_) {
-      // Giữ _myLocation đã định vị trước đó
+      // Nếu đã định vị GPS thật trước đó trong phiên thì giữ nguyên startPoint = _myLocation
     }
 
     if (!mounted || _selectedReport == null) return;
+
+    if (startPoint == null) {
+      final errMsg = gpsResult?.errorMessage ??
+          'Chưa xác định được vị trí GPS thật của bạn. Vui lòng bật GPS để ghi nhận điểm xuất phát trước khi nhận ca.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errMsg),
+          backgroundColor: Colors.orange.shade800,
+          action: (gpsResult?.status == LocationStatus.serviceDisabled ||
+                  gpsResult?.status == LocationStatus.permissionDeniedForever)
+              ? SnackBarAction(
+                  label: 'Cài đặt',
+                  textColor: Colors.white,
+                  onPressed: () {
+                    if (gpsResult?.status == LocationStatus.serviceDisabled) {
+                      LocationService.instance.openLocationSettings();
+                    } else {
+                      LocationService.instance.openAppSettings();
+                    }
+                  },
+                )
+              : null,
+        ),
+      );
+      return;
+    }
 
     _pendingAcceptReportId = _selectedReport!.id;
     _pendingStartLocation = startPoint;
@@ -223,13 +253,14 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
         final radiusKm = settings.radarRadiusKm;
 
         // Lọc thật theo bán kính Radar SOS + bộ lọc nhanh loại động vật / khẩn cấp
-        final List<AnimalReportModel> radiusFiltered = (radiusKm <= 0 || _isLocating)
+        final myLoc = _myLocation;
+        final List<AnimalReportModel> radiusFiltered = (radiusKm <= 0 || _isLocating || myLoc == null)
             ? state.reports
             : state.reports.where((r) {
                 if (r.noiseLat == null || r.noiseLng == null) return true;
                 final distKm = const Distance().as(
                   LengthUnit.Kilometer,
-                  _myLocation,
+                  myLoc,
                   LatLng(r.noiseLat!, r.noiseLng!),
                 );
                 return distKm <= radiusKm;
@@ -247,6 +278,13 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
           }
           return r.animalType.toLowerCase() == _animalFilter.toLowerCase();
         }).toList();
+        if (myLoc != null) {
+          nearbyReports.sort((a, b) {
+            final da = a.distanceMetersFrom(myLoc) ?? double.infinity;
+            final db = b.distanceMetersFrom(myLoc) ?? double.infinity;
+            return da.compareTo(db);
+          });
+        }
         final AnimalReportModel? ongoingMission = state.ongoingMission;
 
         final isClaiming = state.isAccepting && _selectedReport != null;
@@ -260,7 +298,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                 child: FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
-                    initialCenter: _myLocation, 
+                    initialCenter: _myLocation ?? _defaultMapCenter, 
                     initialZoom: 13.0,
                   ),
                   children: [
@@ -273,9 +311,9 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                     ),
                     MarkerLayer(
                       markers: [
-                        if (!_isLocating)
+                        if (!_isLocating && _myLocation != null)
                           Marker(
-                            point: _myLocation,
+                            point: _myLocation!,
                             width: 50, height: 50,
                             child: Container(
                               decoration: BoxDecoration(color: Colors.blue.withOpacity(0.3), shape: BoxShape.circle),
@@ -541,6 +579,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                           itemBuilder: (context, index) {
                             return RadarItemCard(
                               report: reports[index],
+                              userLocation: _myLocation,
                               onTap: () => _openDetail(reports[index]),
                             );
                           },

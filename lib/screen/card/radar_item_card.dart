@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart'; 
+import 'package:latlong2/latlong.dart';
+import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
 
 class RadarItemCard extends StatelessWidget {
   final AnimalReportModel report;
+  final LatLng? userLocation;
   final VoidCallback onTap;
 
   const RadarItemCard({
     super.key,
     required this.report,
+    this.userLocation,
     required this.onTap,
   });
 
@@ -57,7 +60,10 @@ class RadarItemCard extends StatelessWidget {
                     children: [
                       Icon(Icons.location_on, size: 12, color: Colors.blue.shade500),
                       const SizedBox(width: 4),
-                      Text(report.distance, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                      Text(
+                        report.distanceLabelFrom(userLocation),
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      ),
                       const SizedBox(width: 12),
                       Icon(Icons.access_time, size: 12, color: Colors.grey.shade400),
                       const SizedBox(width: 4),

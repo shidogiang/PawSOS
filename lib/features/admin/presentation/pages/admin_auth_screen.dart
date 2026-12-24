@@ -4,7 +4,6 @@ import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
-import 'package:paw_sos/features/auth/presentation/pages/login_screen.dart';
 import 'admin_main_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
@@ -254,20 +253,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          TextButton.icon(
-                            onPressed: isLoading
-                                ? null
-                                : () {
-                                    Navigator.pushAndRemoveUntil(
-                                      context,
-                                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                                      (route) => false,
-                                    );
-                                  },
-                            icon: const Icon(Icons.arrow_back, size: 16),
-                            label: const Text('Chuyển sang Đăng nhập Người dùng'),
                           ),
                         ],
                       ),

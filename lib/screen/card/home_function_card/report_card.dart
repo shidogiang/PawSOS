@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart'; 
+import 'package:latlong2/latlong.dart';
+import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+
 class SOSItemCard extends StatelessWidget {
-  final AnimalReportModel report; 
+  final AnimalReportModel report;
+  final LatLng? userLocation;
   final VoidCallback? onTap;
 
   const SOSItemCard({
     super.key,
     required this.report,
+    this.userLocation,
     this.onTap,
   });
 
@@ -51,11 +55,13 @@ class SOSItemCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min, 
                 children: [
                   Text(
-                    report.distance, 
+                    report.distanceLabelFrom(userLocation),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12, 
-                      fontWeight: FontWeight.bold, 
-                      color: Colors.orange
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.orange,
                     ),
                   ),
                   const SizedBox(height: 4),

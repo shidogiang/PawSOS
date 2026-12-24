@@ -36,6 +36,21 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
+    flavorDimensions += "app"
+    productFlavors {
+        create("user") {
+            dimension = "app"
+            applicationId = "com.example.paw_sos"
+            manifestPlaceholders["appName"] = "Paws SOS"
+        }
+        create("admin") {
+            dimension = "app"
+            applicationId = "com.example.paw_sos.admin"
+            manifestPlaceholders["appName"] = "Paws SOS Admin"
+        }
+    }
+
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties.getProperty("keyAlias")

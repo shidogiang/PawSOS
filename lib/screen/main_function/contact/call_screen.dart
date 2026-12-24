@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:paw_sos/core/utils/external_launcher.dart';
 
 class CallScreen extends StatefulWidget {
   final String reporterName;
@@ -32,16 +32,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   Future<void> _launchDirectCall() async {
-    if (_cleanPhone.isEmpty) {
-      _showNotice('Không tìm thấy số điện thoại của người báo cáo.');
-      return;
-    }
-    final uri = Uri(scheme: 'tel', path: _cleanPhone);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      _showNotice('Thiết bị không hỗ trợ gọi điện thoại trực tiếp.');
-    }
+    await ExternalLauncher.openPhoneCall(context, _cleanPhone);
   }
 
   Future<void> _launchZaloWifiCall() async {
@@ -49,23 +40,14 @@ class _CallScreenState extends State<CallScreen> {
       _showNotice('Không tìm thấy số điện thoại để mở cuộc gọi Wi-Fi.');
       return;
     }
-    final uri = Uri.parse('https://zalo.me/$_vnLocalPhone');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
+    final ok = await ExternalLauncher.openUri(Uri.https('zalo.me', '/$_vnLocalPhone'));
+    if (!ok) {
       _showNotice('Không thể mở liên kết Zalo trên thiết bị này.');
     }
   }
 
   Future<void> _launchSms() async {
-    if (_cleanPhone.isEmpty) {
-      _showNotice('Không có số điện thoại để nhắn tin.');
-      return;
-    }
-    final uri = Uri(scheme: 'sms', path: _cleanPhone);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    await ExternalLauncher.openSms(context, _cleanPhone);
   }
 
   void _showNotice(String msg) {

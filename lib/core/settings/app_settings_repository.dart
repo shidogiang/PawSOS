@@ -51,7 +51,10 @@ abstract class AppSettingsRepository {
 
 /// Lưu trữ cài đặt nhẹ bằng file JSON cục bộ qua `path_provider` (không cần package thừa).
 class LocalFileAppSettingsRepository implements AppSettingsRepository {
-  static const String _fileName = 'paw_sos_settings.json';
+  final String _fileName;
+
+  LocalFileAppSettingsRepository({String fileName = 'paw_sos_settings.json'})
+      : _fileName = fileName;
 
   Future<File> _getFile() async {
     final dir = await getApplicationDocumentsDirectory();

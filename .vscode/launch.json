@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Paws SOS (User - Android/iOS)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--flavor",
+        "user"
+      ]
+    },
+    {
+      "name": "Paws SOS Admin (Admin - Android/iOS)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/admin_main.dart",
+      "args": [
+        "--flavor",
+        "admin"
+      ]
+    },
+    {
+      "name": "Paws SOS (User - Windows)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "windows"
+    },
+    {
+      "name": "Paws SOS Admin (Admin - Windows)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/admin_main.dart",
+      "deviceId": "windows"
+    }
+  ]
+}

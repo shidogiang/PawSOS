@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:paw_sos/core/utils/imageCompressHelper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
-import 'package:paw_sos/features/admin/presentation/pages/admin_main_screen.dart';
 import 'package:paw_sos/features/auth/presentation/pages/login_screen.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
@@ -668,21 +667,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         subtitle: 'Theo dõi kết quả xác minh từ Admin Portal',
                         onTap: () => showMyDisputesSheet(context),
                       ),
-                      if (data.isAdmin) ...[
-                        _buildDivider(context),
-                        _buildMenuItem(
-                          context,
-                          icon: Icons.admin_panel_settings,
-                          iconColor: const Color(0xFFF43F5E),
-                          title: 'Trung tâm Quản trị (Admin Portal)',
-                          subtitle: 'Duyệt KYC, Két sắt GPS, Chế tài & Điều hành',
-                          subtitleColor: const Color(0xFFF43F5E),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AdminMainScreen()),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
-import 'package:paw_sos/screen/start/main_tab_screen.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
@@ -141,16 +140,6 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                   tooltip: 'Làm mới dữ liệu',
                   icon: const Icon(Icons.refresh),
                   onPressed: () => context.read<AdminBloc>().add(LoadAdminDashboard()),
-                ),
-                IconButton(
-                  tooltip: 'Chuyển sang giao diện Người dùng',
-                  icon: const Icon(Icons.phone_iphone),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MainTabScreen()),
-                    );
-                  },
                 ),
                 IconButton(
                   tooltip: 'Đăng xuất',

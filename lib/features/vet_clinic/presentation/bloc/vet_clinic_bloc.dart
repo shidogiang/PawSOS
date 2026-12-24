@@ -51,6 +51,7 @@ class VetClinicState extends Equatable {
   final List<VetClinicModel> savedClinics;
   final double? userLat;
   final double? userLng;
+  final bool isUsingFallbackLocation;
   final bool isLoading;
   final bool onlyOpenNow;
   final String? errorMessage;
@@ -60,6 +61,7 @@ class VetClinicState extends Equatable {
     this.savedClinics = const [],
     this.userLat,
     this.userLng,
+    this.isUsingFallbackLocation = false,
     this.isLoading = false,
     this.onlyOpenNow = false,
     this.errorMessage,
@@ -77,6 +79,7 @@ class VetClinicState extends Equatable {
     List<VetClinicModel>? savedClinics,
     double? userLat,
     double? userLng,
+    bool? isUsingFallbackLocation,
     bool? isLoading,
     bool? onlyOpenNow,
     String? errorMessage,
@@ -87,6 +90,8 @@ class VetClinicState extends Equatable {
       savedClinics: savedClinics ?? this.savedClinics,
       userLat: userLat ?? this.userLat,
       userLng: userLng ?? this.userLng,
+      isUsingFallbackLocation:
+          isUsingFallbackLocation ?? this.isUsingFallbackLocation,
       isLoading: isLoading ?? this.isLoading,
       onlyOpenNow: onlyOpenNow ?? this.onlyOpenNow,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -99,6 +104,7 @@ class VetClinicState extends Equatable {
         savedClinics,
         userLat,
         userLng,
+        isUsingFallbackLocation,
         isLoading,
         onlyOpenNow,
         errorMessage,
@@ -131,9 +137,14 @@ class VetClinicBloc extends Bloc<VetClinicEvent, VetClinicState> {
       forceRefresh: event.forceRefresh,
     );
 
+    final hasRealGps = locRes.isSuccess && locRes.position != null;
     final lat = locRes.position?.latitude ?? 10.762622;
     final lng = locRes.position?.longitude ?? 106.660172;
-    emit(state.copyWith(userLat: lat, userLng: lng));
+    emit(state.copyWith(
+      userLat: lat,
+      userLng: lng,
+      isUsingFallbackLocation: !hasRealGps,
+    ));
 
     try {
       final nearby = await repository.searchNearbyVets(lat: lat, lng: lng);

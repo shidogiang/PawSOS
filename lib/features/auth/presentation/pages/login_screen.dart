@@ -5,8 +5,6 @@ import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
 import '../../../../screen/start/main_tab_screen.dart';
-import 'package:paw_sos/features/admin/presentation/pages/admin_auth_screen.dart';
-import 'package:paw_sos/features/admin/presentation/pages/admin_main_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -59,6 +57,21 @@ class _LoginScreenState extends State<LoginScreen> {
           listener: (context, state) {
             if (state is AuthSuccess) {
               if (ModalRoute.of(context)?.isCurrent == true) {
+                if (state.user.isAdmin) {
+                  context.read<AuthBloc>().add(AuthLogoutRequested());
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text(
+                        'Tài khoản Quản trị viên vui lòng đăng nhập trên ứng dụng Paws SOS Admin.',
+                      ),
+                      backgroundColor: Colors.orange.shade800,
+                      behavior: SnackBarBehavior.floating,
+                      duration: const Duration(seconds: 4),
+                    ),
+                  );
+                  return;
+                }
+
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text("Chào mừng ${state.user.fullName} trở lại!"),
@@ -70,9 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Navigator.pushAndRemoveUntil(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => state.user.isAdmin
-                        ? const AdminMainScreen()
-                        : const MainTabScreen(),
+                    builder: (_) => const MainTabScreen(),
                   ),
                   (route) => false,
                 );
@@ -275,30 +286,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                   const TextSpan(text: 'Chưa có tài khoản? '),
                                   TextSpan(text: 'Đăng ký ngay', style: TextStyle(color: Colors.red.shade500, fontWeight: FontWeight.bold)),
                                 ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
-                              );
-                            },
-                            icon: Icon(
-                              Icons.admin_panel_settings_outlined,
-                              size: 18,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                            label: Text(
-                              'Cổng Quản Trị Viên (Admin Login / Sign Up)',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
                               ),
                             ),
                           ),
