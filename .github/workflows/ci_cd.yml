@@ -24,7 +24,8 @@ jobs:
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.41.2'
+          channel: 'stable'
           cache: true
 
       - name: Stage 2 - Dependencies & Static Analysis (flutter analyze)
@@ -61,12 +62,13 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.41.2'
+          channel: 'stable'
           cache: true
       - name: Build PawsSOS User App (Android APK)
-        run: flutter build apk --release -t lib/main.dart
+        run: flutter build apk --release --flavor user -t lib/main.dart
       - name: Build PawsSOS Admin App (Android APK)
-        run: flutter build apk --release -t lib/admin_main.dart
+        run: flutter build apk --release --flavor admin -t lib/admin_main.dart
       - uses: actions/upload-artifact@v4
         with:
           name: pawssos-android-apks
@@ -80,12 +82,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.41.2'
+          channel: 'stable'
           cache: true
       - name: Build PawsSOS Admin App (Windows Desktop Release)
         run: flutter build windows --release -t lib/admin_main.dart
       - name: Stage 6 - Smoke Check Supabase REST Endpoint
         shell: pwsh
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if ($env:SUPABASE_URL -and $env:SUPABASE_PUBLISHABLE_KEY) {
             $resp = Invoke-WebRequest -Uri "$($env:SUPABASE_URL)/rest/v1/radar_reports?select=id&limit=1" -Headers @{ apikey = $env:SUPABASE_PUBLISHABLE_KEY } -UseBasicParsing
