@@ -1,5 +1,5 @@
 
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../repositories/report_repository.dart';
 
 class StreamMyReportsUseCase {

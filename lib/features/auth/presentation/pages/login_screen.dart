@@ -358,14 +358,14 @@ class _LoginScreenState extends State<LoginScreen> {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFF43F5E).withOpacity(0.3),
+            color: const Color(0xFFF43F5E).withValues(alpha: 0.3),
             blurRadius: 20,
             spreadRadius: 5,
             offset: const Offset(0, 8),
           ),
         ],
         border: Border.all(
-          color: const Color(0xFFF43F5E).withOpacity(0.1),
+          color: const Color(0xFFF43F5E).withValues(alpha: 0.1),
           width: 4,
         ),
       ),

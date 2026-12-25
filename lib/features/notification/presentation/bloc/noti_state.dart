@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 abstract class NotificationState extends Equatable {
   @override
   List<Object?> get props => [];

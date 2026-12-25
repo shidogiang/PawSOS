@@ -58,7 +58,7 @@ class _TrustScoreHistoryScreenState extends State<TrustScoreHistoryScreen> {
                   color: theme.cardColor,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: theme.dividerColor.withOpacity(0.15)),
+                    side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.15)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -148,7 +148,7 @@ class _TrustScoreHistoryScreenState extends State<TrustScoreHistoryScreen> {
                         Icon(
                           Icons.history_toggle_off,
                           size: 56,
-                          color: theme.colorScheme.onSurfaceVariant.withOpacity(0.4),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -173,12 +173,12 @@ class _TrustScoreHistoryScreenState extends State<TrustScoreHistoryScreen> {
                       color: theme.cardColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(color: theme.dividerColor.withOpacity(0.15)),
+                        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.15)),
                       ),
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         leading: CircleAvatar(
-                          backgroundColor: deltaColor.withOpacity(0.12),
+                          backgroundColor: deltaColor.withValues(alpha: 0.12),
                           child: Icon(
                             item.isAutoSystem ? Icons.smart_toy_outlined : Icons.gavel_rounded,
                             color: deltaColor,

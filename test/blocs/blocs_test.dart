@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
-import 'package:paw_sos/features/adoption/data/models/AdoptionTrackingModel.dart';
+import 'package:paw_sos/features/adoption/data/models/adoption_tracking_model.dart';
 import 'package:paw_sos/features/adoption/domain/repositories/adoption_repository.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_activity_stats_usecase.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_my_tracking_usecase.dart';
@@ -13,7 +13,7 @@ import 'package:paw_sos/features/auth/domain/repositories/auth_repositories.dart
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/data/datasources/rescue_remote_data_source.dart';
 import 'package:paw_sos/features/rescue/domain/repositories/rescue_repository.dart';
 import 'package:paw_sos/features/rescue/domain/usecases/accept_mission_usecase.dart';

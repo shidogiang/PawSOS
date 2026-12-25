@@ -1,7 +1,7 @@
 import 'package:paw_sos/core/config/app_config.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:paw_sos/features/auth/data/models/UserModel.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/auth/data/models/user_model.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../models/admin_models.dart';
 
 abstract class AdminRemoteDataSource {

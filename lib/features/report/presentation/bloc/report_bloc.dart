@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paw_sos/core/utils/bloc_transformers.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/report/domain/usecases/delete_report_usecase.dart';
 import 'package:paw_sos/features/report/domain/usecases/stream_report_usecase.dart';
 import '../../domain/repositories/report_repository.dart';

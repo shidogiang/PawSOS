@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
-import '../models/UserModel.dart';
+import '../models/user_model.dart';
 
 abstract class AuthRemoteDataSource {
   Future<UserModel> register(String fullName, String phone, String password);

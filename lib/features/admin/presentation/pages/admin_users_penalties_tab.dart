@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:paw_sos/features/auth/data/models/UserModel.dart';
+import 'package:paw_sos/features/auth/data/models/user_model.dart';
 import '../../data/datasources/admin_remote_data_source.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
@@ -45,7 +45,7 @@ void showAdminImagePreviewDialog(BuildContext context, String imageUrl, String t
               child: Image.network(
                 imageUrl,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Padding(
+                errorBuilder: (_, _, _) => const Padding(
                   padding: EdgeInsets.all(40),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -115,7 +115,7 @@ void showApplyPenaltyDialog(
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  value: selectedAction,
+                  initialValue: selectedAction,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -256,7 +256,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: roles.contains(selectedRole) ? selectedRole : 'reporter',
+                initialValue: roles.contains(selectedRole) ? selectedRole : 'reporter',
                 decoration: const InputDecoration(labelText: 'Vai trò mới'),
                 items: const [
                   DropdownMenuItem(value: 'reporter', child: Text('Người báo cáo (reporter)')),
@@ -388,7 +388,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                         return ListView.separated(
                           controller: scrollController,
                           itemCount: items.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (_, idx) {
                             final p = items[idx];
                             final isBonus = p.pointsDelta > 0 || p.actionType == 'RESTORE_ACCOUNT';
@@ -580,7 +580,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,7 +589,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: roleColor.withOpacity(0.12),
+                backgroundColor: roleColor.withValues(alpha: 0.12),
                 child: Icon(
                   user.role == 'admin'
                       ? Icons.admin_panel_settings
@@ -631,7 +631,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: roleColor.withOpacity(0.1),
+                      color: roleColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -643,7 +643,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
+                      color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(

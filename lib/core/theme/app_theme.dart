@@ -36,7 +36,7 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: cardBg,
-        indicatorColor: seedColor.withOpacity(isDark ? 0.25 : 0.16),
+        indicatorColor: seedColor.withValues(alpha: isDark ? 0.25 : 0.16),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

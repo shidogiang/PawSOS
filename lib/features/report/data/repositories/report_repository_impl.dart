@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/report/domain/repositories/report_repository.dart';
 
 import '../datasources/report_remote_data_source.dart';

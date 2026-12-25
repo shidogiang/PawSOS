@@ -241,7 +241,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     selectedIndex: _selectedIndex,
                     onDestinationSelected: _navigateToTab,
                     backgroundColor: Colors.white,
-                    indicatorColor: const Color(0xFFF43F5E).withOpacity(0.15),
+                    indicatorColor: const Color(0xFFF43F5E).withValues(alpha: 0.15),
                     destinations: [
                       const NavigationDestination(
                         icon: Icon(Icons.dashboard_outlined),
@@ -471,8 +471,8 @@ class _AdminOverviewTab extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.25)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)],
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +491,7 @@ class _AdminOverviewTab extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.12),
+                    color: color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(icon, size: 16, color: color),
@@ -540,7 +540,7 @@ class _AdminOverviewTab extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: color.withOpacity(0.12),
+            backgroundColor: color.withValues(alpha: 0.12),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
@@ -735,7 +735,7 @@ class _AdminKycTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.12),
+                  color: badgeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -840,7 +840,7 @@ class _AdminKycTab extends StatelessWidget {
               height: 84,
               width: double.infinity,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
+              errorBuilder: (_, _, _) => Container(
                 height: 84,
                 color: Colors.grey.shade200,
                 child: const Center(child: Icon(Icons.broken_image, color: Colors.grey)),

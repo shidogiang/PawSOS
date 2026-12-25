@@ -5,13 +5,13 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
 
@@ -54,10 +54,11 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
       if (photo != null) {
         File originalFile = File(photo.path);
         File? compressedFile = await ImageCompressHelper.compressImage(originalFile);
-        
+        if (!mounted) return;
         setState(() => _photoFile = compressedFile ?? originalFile);
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lỗi mở Camera')));
     }
   }
@@ -110,7 +111,7 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
         }
       },
       builder: (context, state) {
-        final _isSubmitting = state.isCompleting;
+        final isSubmitting = state.isCompleting;
 
         final theme = Theme.of(context);
         return Scaffold(
@@ -159,14 +160,14 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                   ),
                   child: SafeArea(
                     child: ElevatedButton.icon(
-                      onPressed: _isSubmitting ? null : _submitConfirmation,
+                      onPressed: isSubmitting ? null : _submitConfirmation,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green.shade600, foregroundColor: Colors.white,
                         disabledBackgroundColor: Colors.grey.shade300,
                         padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: _isSubmitting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.verified),
-                      label: Text(_isSubmitting ? 'Đang cập nhật...' : 'HOÀN TẤT NHIỆM VỤ', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      icon: isSubmitting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.verified),
+                      label: Text(isSubmitting ? 'Đang cập nhật...' : 'HOÀN TẤT NHIỆM VỤ', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ),
@@ -234,7 +235,7 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                             animation: _pulseController,
                             builder: (context, child) => Container(
                               width: 60, height: 60,
-                              decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.blue.withOpacity((1 - _pulseController.value) * 0.5), spreadRadius: _pulseController.value * 15)]),
+                              decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: (1 - _pulseController.value) * 0.5), spreadRadius: _pulseController.value * 15)]),
                               child: Icon(Icons.camera_alt, color: Colors.blue.shade400, size: 30),
                             ),
                           ),

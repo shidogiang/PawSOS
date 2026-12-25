@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -29,13 +30,13 @@ class ImageCompressHelper {
         // Log để đại ca thấy sự kỳ diệu của thuật toán
         final originalSize = await file.length() / 1024;
         final compressedSize = await result.length() / 1024;
-        print('📸 [COMPRESS] Trước: ${originalSize.toStringAsFixed(0)} KB | Sau: ${compressedSize.toStringAsFixed(0)} KB');
+        debugPrint('📸 [COMPRESS] Trước: ${originalSize.toStringAsFixed(0)} KB | Sau: ${compressedSize.toStringAsFixed(0)} KB');
         
         return File(result.path);
       }
       return null;
     } catch (e) {
-      print('❌ [COMPRESS ERROR]: $e');
+      debugPrint('❌ [COMPRESS ERROR]: $e');
       return file; // Nếu nén lỗi (hãn hữu), trả về file gốc để app không bị sập
     }
   }

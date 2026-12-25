@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 
 class KycScreen extends StatefulWidget {
@@ -439,7 +439,7 @@ class _KycScreenState extends State<KycScreen> {
             height: 76,
             width: double.infinity,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
+            errorBuilder: (_, _, _) => Container(
               height: 76,
               color: Colors.grey.shade200,
               child: const Icon(Icons.image_not_supported, color: Colors.grey),
@@ -695,7 +695,7 @@ class _KycScreenState extends State<KycScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -5))],
             ),
             child: SafeArea(
               child: ElevatedButton.icon(
@@ -717,7 +717,7 @@ class _KycScreenState extends State<KycScreen> {
         if (_isSubmitting)
           Positioned.fill(
             child: Container(
-              color: Colors.white.withOpacity(0.92),
+              color: Colors.white.withValues(alpha: 0.92),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

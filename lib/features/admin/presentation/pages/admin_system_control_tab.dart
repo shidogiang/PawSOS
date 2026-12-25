@@ -205,7 +205,7 @@ class _AdminSystemControlTabState extends State<AdminSystemControlTab> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: _broadcastTargetRole,
+                    initialValue: _broadcastTargetRole,
                     decoration: const InputDecoration(labelText: 'Đối tượng nhận thông báo'),
                     items: const [
                       DropdownMenuItem(value: 'ALL', child: Text('🌐 Toàn bộ người dùng (ALL)')),

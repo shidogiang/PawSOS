@@ -1,5 +1,5 @@
 import 'dart:io';
-import '../../data/models/MessageModel.dart';
+import '../../data/models/message_model.dart';
 import '../datasources/message_remote_datasource.dart';
 import '../../domain/repositories/message_repository.dart';
 

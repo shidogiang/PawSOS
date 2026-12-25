@@ -7,8 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
-import 'package:paw_sos/features/message/data/models/MessageModel.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/features/message/data/models/message_model.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_bloc.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_event.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_state.dart';
@@ -429,7 +429,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 width: 210,
                 height: 160,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   width: 210,
                   height: 110,
                   color: Colors.black12,

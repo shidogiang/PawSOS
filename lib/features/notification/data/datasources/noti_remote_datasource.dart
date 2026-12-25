@@ -1,5 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 
 abstract class NotificationRemoteDataSource {
   Stream<List<NotificationModel>> streamMyNotifications();

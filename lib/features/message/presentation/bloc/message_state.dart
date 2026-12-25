@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../data/models/MessageModel.dart';
+import '../../data/models/message_model.dart';
 abstract class ChatState extends Equatable {
   @override
   List<Object?> get props => [];

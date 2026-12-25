@@ -1,4 +1,4 @@
-import '../../data/models/MessageModel.dart';
+import '../../data/models/message_model.dart';
 import '../repositories/message_repository.dart';
 
 class StreamMessagesUseCase {

@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../report/data/models/AnimalReportModel.dart';
+import '../../../report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/message/presentation/pages/chat_screen.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
@@ -246,6 +246,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
     final isEnRoute = hasValidCoords && movedMeters >= 50.0;
     final reasonCtrl = TextEditingController();
 
+    if (!context.mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -439,7 +440,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                             if (_rescuerLocation != null)
                               Marker(
                                 point: _rescuerLocation!, width: 50, height: 50,
-                                child: Container(decoration: BoxDecoration(color: Colors.blue.withOpacity(0.3), shape: BoxShape.circle), child: const Center(child: Icon(Icons.my_location, color: Colors.blue, size: 24))),
+                                child: Container(decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.3), shape: BoxShape.circle), child: const Center(child: Icon(Icons.my_location, color: Colors.blue, size: 24))),
                               ),
                             if (_animalExactLocation != null)
                               Marker(
@@ -471,7 +472,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: Colors.white.withOpacity(0.95),
+                    backgroundColor: Colors.white.withValues(alpha: 0.95),
                     child: _isCheckingCancelGps
                         ? const Padding(
                             padding: EdgeInsets.all(10),
@@ -487,7 +488,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.95), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.green.shade400)),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.green.shade400)),
                       child: Row(
                         children: [
                           const Icon(Icons.directions_run, color: Colors.green), const SizedBox(width: 8),
@@ -506,7 +507,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   ),
                   const SizedBox(width: 10),
                   CircleAvatar(
-                    backgroundColor: Colors.white.withOpacity(0.95),
+                    backgroundColor: Colors.white.withValues(alpha: 0.95),
                     child: IconButton(
                       tooltip: 'Khiếu nại sai GPS / Báo giả',
                       icon: const Icon(Icons.flag_rounded, color: Colors.deepOrange),
@@ -563,9 +564,9 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                         decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.1),
+                          color: Colors.blue.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.blue.withOpacity(0.25)),
+                          border: Border.all(color: Colors.blue.withValues(alpha: 0.25)),
                         ),
                         child: Row(
                           children: [

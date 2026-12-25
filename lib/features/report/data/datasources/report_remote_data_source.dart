@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:math';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class ReportRemoteDataSource {

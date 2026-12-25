@@ -46,7 +46,7 @@ class _MainTabScreenState extends State<MainTabScreen> {
           });
         },
         backgroundColor: Theme.of(context).cardColor,
-        indicatorColor: const Color(0xFFF43F5E).withOpacity(0.2),
+        indicatorColor: const Color(0xFFF43F5E).withValues(alpha: 0.2),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

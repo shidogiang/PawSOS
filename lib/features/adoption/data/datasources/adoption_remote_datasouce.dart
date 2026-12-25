@@ -1,7 +1,7 @@
 import 'package:paw_sos/core/config/app_config.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/AdoptionTrackingModel.dart';
+import '../models/adoption_tracking_model.dart';
 
 class AdoptionSyncResult {
   final List<AdoptionTrackingModel> trackings;

@@ -4,11 +4,11 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'dart:async';
 
-import 'package:paw_sos/features/adoption/data/models/AdoptionTrackingModel.dart';
+import 'package:paw_sos/features/adoption/data/models/adoption_tracking_model.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_state.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
@@ -120,14 +120,14 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: iconColor.withOpacity(0.2)),
+          border: Border.all(color: iconColor.withValues(alpha: 0.2)),
         ),
         child: Row(
           children: [
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: iconColor.withOpacity(0.2), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: iconColor.withValues(alpha: 0.2), shape: BoxShape.circle),
               child: Icon(icon, color: iconColor),
             ),
             const SizedBox(width: 12),
@@ -446,8 +446,8 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)],
+                    border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.5)),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +467,7 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.1),
+                              color: statusColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -483,7 +483,7 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.05),
+                          color: statusColor.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -742,7 +742,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border(left: BorderSide(color: accentColor, width: 4)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)],
       ),
       child: Column(
         children: [

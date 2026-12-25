@@ -7,7 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_bloc.dart'; 
 import 'package:paw_sos/features/report/presentation/bloc/report_event.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_state.dart';
@@ -204,7 +204,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
             ),
           );
           Future.delayed(const Duration(seconds: 2), () {
-            if (mounted) Navigator.pop(context);
+            if (context.mounted) Navigator.pop(context);
           });
         } else if (state is ReportFailure) {
           _showError(state.message);
@@ -406,7 +406,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.red.withOpacity(1 - _pulseController.value),
+                                    color: Colors.red.withValues(alpha: 1 - _pulseController.value),
                                     spreadRadius: _pulseController.value * 20,
                                   )
                                 ],

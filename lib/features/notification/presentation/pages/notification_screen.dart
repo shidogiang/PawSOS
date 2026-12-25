@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/pages/activity_history_screen.dart';
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 import 'package:paw_sos/features/profile/presentation/pages/trust_score_history_screen.dart';
 import 'package:paw_sos/screen/start/profile/kyc_screen.dart';
 import '../bloc/noti_bloc.dart';

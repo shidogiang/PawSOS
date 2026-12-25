@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_bloc.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_event.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_state.dart';
@@ -89,7 +89,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
         if (state is ReportSuccess) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Cập nhật báo cáo thành công!"), backgroundColor: Colors.green));
           Future.delayed(const Duration(seconds: 1), () {
-            if (mounted) Navigator.pop(context, true); // Pop về và báo refresh list
+            if (context.mounted) Navigator.pop(context, true); // Pop về và báo refresh list
           });
         } else if (state is ReportFailure) {
           _showError(state.message);

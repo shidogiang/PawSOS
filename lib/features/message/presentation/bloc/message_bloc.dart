@@ -4,7 +4,7 @@ import 'package:paw_sos/core/utils/bloc_transformers.dart';
 import '../../domain/usecases/stream_message_usecase.dart';
 import '../../domain/usecases/send_message_usecase.dart';
 import '../../domain/usecases/send_image_message_usecase.dart';
-import '../../data/models/MessageModel.dart';
+import '../../data/models/message_model.dart';
 import 'message_event.dart';
 import 'message_state.dart';
 

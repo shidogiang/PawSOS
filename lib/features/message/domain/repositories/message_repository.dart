@@ -1,5 +1,5 @@
 import 'dart:io';
-import '../../data/models/MessageModel.dart';
+import '../../data/models/message_model.dart';
 
 abstract class ChatRepository {
   Stream<List<ChatMessageModel>> streamMessages(String reportId);

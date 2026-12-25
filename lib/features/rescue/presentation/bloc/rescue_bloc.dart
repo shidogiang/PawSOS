@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'rescue_event.dart';
 import 'rescue_state.dart';
 
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/domain/usecases/get_radar_reports_usecase.dart';
 import 'package:paw_sos/features/rescue/domain/usecases/accept_mission_usecase.dart';
 import 'package:paw_sos/features/rescue/domain/usecases/get_ongoing_mission_usecase.dart';

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import '../../data/datasources/dispute_remote_data_source.dart';
 
 const Map<String, String> kDisputeTypeLabels = {
@@ -200,7 +200,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedType,
+              initialValue: _selectedType,
               isExpanded: true,
               items: kDisputeTypeLabels.entries
                   .map((e) => DropdownMenuItem(
@@ -388,7 +388,7 @@ void showMyPenaltiesSheet(BuildContext context) {
                   return ListView.separated(
                     controller: scrollCtrl,
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, idx) {
                       final p = items[idx];
                       final isPositive = p.pointsDelta > 0 || p.actionType == 'RESTORE_ACCOUNT';
@@ -400,7 +400,7 @@ void showMyPenaltiesSheet(BuildContext context) {
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(vertical: 8),
                         leading: CircleAvatar(
-                          backgroundColor: color.withOpacity(0.12),
+                          backgroundColor: color.withValues(alpha: 0.12),
                           child: Icon(
                             p.isAutoSystem ? Icons.smart_toy_outlined : Icons.gavel_rounded,
                             color: color,
@@ -505,7 +505,7 @@ void showMyDisputesSheet(BuildContext context) {
                   return ListView.separated(
                     controller: scrollCtrl,
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, idx) {
                       final d = items[idx];
                       Color badgeColor = Colors.orange;
@@ -531,7 +531,7 @@ void showMyDisputesSheet(BuildContext context) {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: badgeColor.withOpacity(0.12),
+                                color: badgeColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(

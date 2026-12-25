@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 
 abstract class ReportState extends Equatable {
   @override

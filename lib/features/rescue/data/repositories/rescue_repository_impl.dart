@@ -1,4 +1,4 @@
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../../domain/repositories/rescue_repository.dart';
 import '../datasources/rescue_remote_data_source.dart';
 

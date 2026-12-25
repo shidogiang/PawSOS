@@ -125,7 +125,7 @@ class AdoptionTrackingModel {
     final seconds = duration.inSeconds % 60;
 
     if (days >= 1) {
-      return '${days} ngày ${hours}g ${minutes.toString().padLeft(2, '0')}p';
+      return '$days ngày ${hours}g ${minutes.toString().padLeft(2, '0')}p';
     }
     if (duration.inHours >= 1) {
       return '${hours}g ${minutes.toString().padLeft(2, '0')}p ${seconds.toString().padLeft(2, '0')}s';

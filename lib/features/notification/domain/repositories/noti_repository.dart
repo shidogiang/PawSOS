@@ -1,4 +1,4 @@
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 
 abstract class NotificationRepository {
   Stream<List<NotificationModel>> streamMyNotifications();

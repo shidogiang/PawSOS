@@ -187,7 +187,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           right: -10,
                           child: Transform.rotate(
                             angle: 0.2,
-                            child: Icon(Icons.pets, size: 100, color: Colors.white.withOpacity(0.1)),
+                            child: Icon(Icons.pets, size: 100, color: Colors.white.withValues(alpha: 0.1)),
                           ),
                         ),
                         Positioned(
@@ -195,7 +195,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           left: -20,
                           child: Transform.rotate(
                             angle: -0.2,
-                            child: Icon(Icons.pets, size: 80, color: Colors.white.withOpacity(0.1)),
+                            child: Icon(Icons.pets, size: 80, color: Colors.white.withValues(alpha: 0.1)),
                           ),
                         ),
                         Positioned(

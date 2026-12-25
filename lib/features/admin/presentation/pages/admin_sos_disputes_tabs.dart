@@ -4,7 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../../data/datasources/admin_remote_data_source.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
@@ -159,7 +159,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                           point: noisePoint,
                           radius: 500,
                           useRadiusInMeter: true,
-                          color: Colors.blue.withOpacity(0.15),
+                          color: Colors.blue.withValues(alpha: 0.15),
                           borderColor: Colors.blue,
                           borderStrokeWidth: 2,
                         ),
@@ -334,7 +334,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                           controller: scrollController,
                           padding: const EdgeInsets.all(16),
                           itemCount: items.length,
-                          separatorBuilder: (_, __) => const Divider(),
+                          separatorBuilder: (_, _) => const Divider(),
                           itemBuilder: (_, idx) {
                             final h = items[idx];
                             final changer = h['changer'] is Map ? h['changer']['full_name'] : 'Hệ thống';
@@ -427,7 +427,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: statuses.contains(selectedStatus) ? selectedStatus : 'OPEN',
+                initialValue: statuses.contains(selectedStatus) ? selectedStatus : 'OPEN',
                 items: statuses
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
@@ -544,7 +544,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                   point: LatLng(r.noiseLat!, r.noiseLng!),
                   radius: 500,
                   useRadiusInMeter: true,
-                  color: color.withOpacity(0.18),
+                  color: color.withValues(alpha: 0.18),
                   borderColor: color,
                   borderStrokeWidth: 1.5,
                 );
@@ -599,7 +599,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.95),
+              color: Colors.white.withValues(alpha: 0.95),
               borderRadius: BorderRadius.circular(12),
               boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
             ),
@@ -716,7 +716,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -733,7 +733,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                     width: 72,
                     height: 72,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
+                    errorBuilder: (_, _, _) => Container(
                       width: 72,
                       height: 72,
                       color: Colors.grey.shade200,
@@ -759,7 +759,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: badgeColor.withOpacity(0.12),
+                            color: badgeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(

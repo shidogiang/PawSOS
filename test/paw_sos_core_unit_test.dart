@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_sos/core/config/app_config.dart';
 import 'package:paw_sos/core/utils/bloc_transformers.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
-import 'package:paw_sos/features/adoption/data/models/AdoptionTrackingModel.dart';
-import 'package:paw_sos/features/auth/data/models/UserModel.dart';
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/adoption/data/models/adoption_tracking_model.dart';
+import 'package:paw_sos/features/auth/data/models/user_model.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/data/datasources/rescue_remote_data_source.dart';
 import 'package:paw_sos/features/vet_clinic/data/models/vet_clinic_model.dart';
 

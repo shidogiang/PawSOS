@@ -1,5 +1,5 @@
-import 'package:paw_sos/features/auth/data/models/UserModel.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/auth/data/models/user_model.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../../data/models/admin_models.dart';
 
 class AdminState {

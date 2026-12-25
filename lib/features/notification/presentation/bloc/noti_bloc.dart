@@ -6,7 +6,7 @@ import 'package:paw_sos/features/notification/domain/usecases/mark_noti_usecase.
 import 'package:paw_sos/features/notification/domain/usecases/stream_usecase.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_state.dart';
-import 'package:paw_sos/features/notification/data/models/NotificationModel.dart';
+import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 
 class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   final StreamNotificationsUseCase streamNotificationsUseCase;

@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/MessageModel.dart';
+import '../models/message_model.dart';
 
 abstract class ChatRemoteDataSource {
   Stream<List<ChatMessageModel>> streamMessages(String reportId);

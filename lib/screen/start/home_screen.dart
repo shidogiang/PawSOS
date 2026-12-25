@@ -10,7 +10,7 @@ import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_state.dart';
-import 'package:paw_sos/features/notification/presentation/pages/NotificationScreen.dart';
+import 'package:paw_sos/features/notification/presentation/pages/notification_screen.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
@@ -310,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             else
                               const Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))),
                             
-                            Container(color: Colors.blue.withOpacity(0.05)),
+                            Container(color: Colors.blue.withValues(alpha: 0.05)),
                           ],
                         ),
                       ),

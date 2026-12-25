@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:paw_sos/core/utils/imageCompressHelper.dart';
+import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/auth/presentation/pages/login_screen.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
@@ -303,7 +303,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
@@ -421,9 +421,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.red.withOpacity(0.35)),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
@@ -454,7 +454,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: BoxDecoration(
                     color: theme.cardColor,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: theme.dividerColor.withOpacity(0.12)),
+                    border: Border.all(color: theme.dividerColor.withValues(alpha: 0.12)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,9 +503,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: badgeColor.withOpacity(0.12),
+                              color: badgeColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: badgeColor.withOpacity(0.3)),
+                              border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
                             ),
                             child: Row(
                               children: [
@@ -530,7 +530,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: LinearProgressIndicator(
                           value: (data.trustScore / 200).clamp(0.0, 1.0),
                           minHeight: 8,
-                          backgroundColor: theme.dividerColor.withOpacity(0.18),
+                          backgroundColor: theme.dividerColor.withValues(alpha: 0.18),
                           color: scoreColor,
                         ),
                       ),
@@ -594,7 +594,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: BoxDecoration(
                     color: theme.cardColor,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: theme.dividerColor.withOpacity(0.12)),
+                    border: Border.all(color: theme.dividerColor.withValues(alpha: 0.12)),
                   ),
                   child: Column(
                     children: [
@@ -610,7 +610,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             context,
                             MaterialPageRoute(builder: (_) => const KycScreen()),
                           ).then((_) {
-                            if (mounted) {
+                            if (context.mounted) {
                               context.read<ProfileBloc>().add(LoadProfileData());
                             }
                           });
@@ -683,8 +683,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red),
                     ),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.red.withOpacity(isDark ? 0.14 : 0.06),
-                      side: BorderSide(color: Colors.red.withOpacity(0.25)),
+                      backgroundColor: Colors.red.withValues(alpha: isDark ? 0.14 : 0.06),
+                      side: BorderSide(color: Colors.red.withValues(alpha: 0.25)),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
@@ -713,7 +713,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         decoration: BoxDecoration(
           color: theme.cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.dividerColor.withOpacity(0.12)),
+          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.12)),
         ),
         child: Column(
           children: [
@@ -721,7 +721,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.12),
+                color: iconColor.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: iconColor),
@@ -764,7 +764,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.12),
+                color: iconColor.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: iconColor, size: 18),
@@ -800,7 +800,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Divider(
       height: 1,
       thickness: 1,
-      color: Theme.of(context).dividerColor.withOpacity(0.12),
+      color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
       indent: 68,
     );
   }

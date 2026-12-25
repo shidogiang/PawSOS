@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 
 abstract class ReportRepository {
   Future<void> submitReport({

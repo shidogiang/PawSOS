@@ -10,7 +10,7 @@ import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/presentation/pages/settings_screen.dart';
-import 'package:paw_sos/features/report/data/models/AnimalReportModel.dart';
+import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
@@ -211,22 +211,21 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
 
           if (missionToRescue != null) {
             Future.delayed(const Duration(milliseconds: 300), () {
-              if (mounted) {
-                Navigator.of(context, rootNavigator: true)
-                    .push(
-                      MaterialPageRoute(
-                        builder: (context) => ActiveRescueScreen(
-                          mission: missionToRescue,
-                          initialStartLocation: startLoc,
-                        ),
+              if (!context.mounted) return;
+              Navigator.of(context, rootNavigator: true)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (_) => ActiveRescueScreen(
+                        mission: missionToRescue,
+                        initialStartLocation: startLoc,
                       ),
-                    )
-                    .then((_) {
-                  if (mounted) {
-                    context.read<RescueBloc>().add(LoadRadarReports());
-                  }
-                });
-              }
+                    ),
+                  )
+                  .then((_) {
+                if (context.mounted) {
+                  context.read<RescueBloc>().add(LoadRadarReports());
+                }
+              });
             });
           }
         } else if (state.actionStatus == RescueActionStatus.error &&
@@ -316,7 +315,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                             point: _myLocation!,
                             width: 50, height: 50,
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.blue.withOpacity(0.3), shape: BoxShape.circle),
+                              decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.3), shape: BoxShape.circle),
                               child: const Center(child: Icon(Icons.my_location, color: Colors.blue, size: 24)),
                             ),
                           )
@@ -333,7 +332,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                   children: [
                     if (!widget.isMainTab)
                       CircleAvatar(
-                        backgroundColor: Theme.of(context).cardColor.withOpacity(0.95),
+                        backgroundColor: Theme.of(context).cardColor.withValues(alpha: 0.95),
                         child: IconButton(
                           icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface),
                           onPressed: () => Navigator.pop(context),
@@ -341,7 +340,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                       )
                     else
                       CircleAvatar(
-                        backgroundColor: Theme.of(context).cardColor.withOpacity(0.95),
+                        backgroundColor: Theme.of(context).cardColor.withValues(alpha: 0.95),
                         child: IconButton(
                           tooltip: 'Định vị lại vị trí của tôi',
                           icon: const Icon(Icons.my_location, color: Colors.blue),
@@ -351,7 +350,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
 
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.95), borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)]),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)]),
                       child: Row(
                         children: [
                           if (isLoadingRadar) 
@@ -364,7 +363,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                       ),
                     ),
                     CircleAvatar(
-                      backgroundColor: Theme.of(context).cardColor.withOpacity(0.95),
+                      backgroundColor: Theme.of(context).cardColor.withValues(alpha: 0.95),
                       child: IconButton(
                         tooltip: 'Cấu hình bán kính Radar',
                         icon: Icon(Icons.tune, color: Theme.of(context).colorScheme.onSurface),
@@ -385,11 +384,17 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                   top: 110, left: 16, right: 16,
                   child: GestureDetector(
                     onTap: () {
-                      Navigator.of(context, rootNavigator: true).push(
-                        MaterialPageRoute(
-                          builder: (context) => ActiveRescueScreen(mission: ongoingMission),
-                        ),
-                      ).then((_) => context.read<RescueBloc>().add(LoadRadarReports()));
+                      Navigator.of(context, rootNavigator: true)
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) => ActiveRescueScreen(mission: ongoingMission),
+                            ),
+                          )
+                          .then((_) {
+                        if (context.mounted) {
+                          context.read<RescueBloc>().add(LoadRadarReports());
+                        }
+                      });
                     },
                     child: Container(
                       padding: const EdgeInsets.all(12),
@@ -458,14 +463,14 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
     if (_selectedReport != null && _selectedReport!.noiseLat != null) {
       circles.add(CircleMarker(
         point: LatLng(_selectedReport!.noiseLat!, _selectedReport!.noiseLng!),
-        color: Colors.red.withOpacity(0.3), borderColor: Colors.red, borderStrokeWidth: 2, useRadiusInMeter: true, radius: 500, 
+        color: Colors.red.withValues(alpha: 0.3), borderColor: Colors.red, borderStrokeWidth: 2, useRadiusInMeter: true, radius: 500, 
       ));
     } else {
       for (var report in nearbyReports) {
         if (report.noiseLat != null) {
           circles.add(CircleMarker(
             point: LatLng(report.noiseLat!, report.noiseLng!),
-            color: Colors.blue.withOpacity(0.15), borderColor: Colors.blue, borderStrokeWidth: 1, useRadiusInMeter: true, radius: 500,
+            color: Colors.blue.withValues(alpha: 0.15), borderColor: Colors.blue, borderStrokeWidth: 1, useRadiusInMeter: true, radius: 500,
           ));
         }
       }
@@ -533,7 +538,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: _filterOptions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final opt = _filterOptions[index];
                 final selected = _animalFilter == opt;
