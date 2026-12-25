@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 
 class KycScreen extends StatefulWidget {
@@ -61,6 +62,20 @@ class _KycScreenState extends State<KycScreen> {
           .order('created_at', ascending: false)
           .limit(1);
 
+      Map<String, dynamic>? latestRequest;
+      if ((reqRows as List).isNotEmpty) {
+        final rawReq = Map<String, dynamic>.from(reqRows.first as Map);
+        final signedUrls = await Future.wait([
+          KycStorageHelper.resolveSignedUrl(client, rawReq['front_id_image_url']?.toString()),
+          KycStorageHelper.resolveSignedUrl(client, rawReq['back_id_image_url']?.toString()),
+          KycStorageHelper.resolveSignedUrl(client, rawReq['selfie_image_url']?.toString()),
+        ]);
+        rawReq['front_id_image_url'] = signedUrls[0];
+        rawReq['back_id_image_url'] = signedUrls[1];
+        rawReq['selfie_image_url'] = signedUrls[2];
+        latestRequest = rawReq;
+      }
+
       if (mounted) {
         setState(() {
           _phoneNumber = userRow?['phone_number']?.toString() ??
@@ -68,9 +83,7 @@ class _KycScreenState extends State<KycScreen> {
               '';
           _kycStatus = userRow?['kyc_status']?.toString() ?? 'unverified';
           _isKycVerified = userRow?['is_kyc_verified'] == true;
-          _latestRequest = (reqRows as List).isNotEmpty
-              ? Map<String, dynamic>.from(reqRows.first as Map)
-              : null;
+          _latestRequest = latestRequest;
           // Đồng bộ nếu bảng kyc_requests đã có bản ghi pending dù users chưa kịp cập nhật
           if (!_isKycVerified && _latestRequest?['status'] == 'pending') {
             _kycStatus = 'pending';
@@ -161,10 +174,11 @@ class _KycScreenState extends State<KycScreen> {
     final ext = file.path.split('.').last;
     final path = '$userId/${DateTime.now().millisecondsSinceEpoch}_$label.$ext';
 
-    // Ưu tiên bucket riêng `kyc_documents`, fallback sang `report_images/kyc/...` nếu bucket chưa được tạo
+    // Ưu tiên bucket private `kyc_documents` (lưu tham chiếu nội bộ, hiển thị qua Signed URL)
+    // Fallback sang `report_images/kyc/...` chỉ khi bucket chưa tồn tại
     try {
-      await client.storage.from('kyc_documents').upload(path, file);
-      return client.storage.from('kyc_documents').getPublicUrl(path);
+      await client.storage.from(KycStorageHelper.kycBucket).upload(path, file);
+      return KycStorageHelper.buildStorageReference(path);
     } catch (_) {
       final fallbackPath = 'kyc/$path';
       await client.storage.from('report_images').upload(fallbackPath, file);

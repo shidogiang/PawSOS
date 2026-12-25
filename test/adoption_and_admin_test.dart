@@ -17,8 +17,12 @@ import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart'
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_state.dart';
 import 'package:paw_sos/features/auth/data/models/user_model.dart';
 import 'package:paw_sos/features/notification/data/models/notification_model.dart';
+import 'package:paw_sos/features/profile/data/models/profile_model.dart';
 import 'package:paw_sos/features/profile/data/models/trust_history_model.dart';
 import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
+import 'package:paw_sos/features/profile/domain/repositories/profile_repository.dart';
+import 'package:paw_sos/features/profile/domain/usecases/get_trust_policy_config_usecase.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/data/datasources/rescue_remote_data_source.dart';
 import 'package:paw_sos/features/rescue/domain/repositories/rescue_repository.dart';
@@ -427,6 +431,27 @@ class _FakeAdminRemoteDataSource implements AdminRemoteDataSource {
       List.unmodifiable(auditList);
 }
 
+class _FakePolicyProfileRepo implements ProfileRepository {
+  TrustPolicyConfigModel policyConfig;
+
+  _FakePolicyProfileRepo(this.policyConfig);
+
+  @override
+  Future<TrustPolicyConfigModel> getTrustPolicyConfig() async => policyConfig;
+
+  @override
+  Future<ProfileModel> getProfileData() => throw UnimplementedError();
+
+  @override
+  Future<List<TrustHistoryModel>> getTrustScoreHistory() async => const [];
+
+  @override
+  Future<void> updateProfileInfo({required String fullName, String? email}) async {}
+
+  @override
+  Future<String> uploadAvatar(File imageFile) async => '';
+}
+
 void main() {
   group('Nhóm Hậu nhận nuôi 4 tuần & Quản trị Admin (TC-12..TC-14, TC-16..TC-20)', () {
     test(
@@ -709,13 +734,24 @@ void main() {
         ));
         await Future<void>.delayed(const Duration(milliseconds: 20));
 
-        // Cấu hình động áp dụng ngay cho TrustPolicyConfigModel không cần build lại app
+        // Cấu hình động áp dụng ngay cho TrustPolicyConfigModel & TrustPolicyBloc (OBS-01) không cần build lại app
         final policy = TrustPolicyConfigModel.fromSettingsRows([
           {'key': 'cancel_en_route_penalty_points', 'value': bloc.state.systemSettings.single.value},
+          {'key': 'cancel_en_route_threshold_meters', 'value': '80'},
         ]);
         expect(policy.cancelEnRoutePenaltyPoints, equals(-20));
+        expect(policy.cancelEnRouteThresholdMeters, equals(80));
         expect(bloc.state.auditLogs.first.oldData?['value'], equals('-15'));
         expect(bloc.state.auditLogs.first.newData?['value'], equals('-20'));
+
+        final policyBloc = TrustPolicyBloc(
+          getTrustPolicyConfigUseCase: GetTrustPolicyConfigUseCase(_FakePolicyProfileRepo(policy)),
+        );
+        policyBloc.add(const LoadTrustPolicyConfig());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(policyBloc.state.config.cancelEnRoutePenaltyPoints, equals(-20));
+        expect(policyBloc.state.config.cancelEnRouteThresholdMeters, equals(80));
+        await policyBloc.close();
 
         // Phát thông báo SYSTEM cho toàn bộ người dùng
         bloc.add(AdminBroadcastNotificationEvent(

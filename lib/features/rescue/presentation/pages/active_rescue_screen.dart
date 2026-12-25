@@ -15,8 +15,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/message/presentation/pages/chat_screen.dart';
+import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/screen/main_function/contact/call_screen.dart';
 import 'rescue_confirmation_screen.dart';
 
@@ -68,6 +70,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
           .state
           .missionStartLocations[widget.mission.id];
     }
+
+    // Nạp cấu hình chế tài động từ system_settings (OBS-01)
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
 
     // Delay 600ms để màn hình trượt ra xong xuôi mới gọi GPS, chống giật lag UI
     Future.delayed(const Duration(milliseconds: 600), () {
@@ -224,6 +231,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
     if (_isCheckingCancelGps) return;
     setState(() => _isCheckingCancelGps = true);
 
+    // Làm mới cấu hình chế tài động từ system_settings song song lúc đo GPS (OBS-01)
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
+
     // Tự động lấy vị trí GPS thật hiện tại của Hiệp sĩ trước khi hủy cứu hộ
     final currentCancelLocation = await _captureCurrentLocationForCancel();
     if (!mounted) return;
@@ -234,6 +246,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
       }
     });
 
+    if (!context.mounted) return;
+    final policy = _currentTrustPolicy(context);
+    final thresholdMeters = policy.cancelEnRouteThresholdMeters;
+    final penaltyPoints = policy.cancelEnRoutePenaltyPoints;
+
     final startLoc = _startLocation ?? currentCancelLocation;
     final hasValidCoords = startLoc != null && currentCancelLocation != null;
     final movedMeters = hasValidCoords
@@ -243,10 +260,9 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
             currentCancelLocation,
           )
         : 0.0;
-    final isEnRoute = hasValidCoords && movedMeters >= 50.0;
+    final isEnRoute = hasValidCoords && movedMeters >= thresholdMeters;
     final reasonCtrl = TextEditingController();
 
-    if (!context.mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -296,7 +312,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                     const SizedBox(height: 4),
                     Text(
                       hasValidCoords
-                          ? '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: 50 m)'
+                          ? '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: $thresholdMeters m)'
                           : '• Quãng đường: Không thể đo do mất tín hiệu GPS',
                       style: TextStyle(
                         fontSize: 12,
@@ -321,8 +337,8 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   !hasValidCoords
                       ? 'ℹ️ Hiện không lấy được tín hiệu GPS để đo khoảng cách. Hệ thống sẽ không dùng tọa độ giả và chỉ ghi cảnh cáo (0 điểm) rồi mở lại ca trên Radar.'
                       : isEnRoute
-                          ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ 50m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ -15 ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
-                          : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < 50m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
+                          ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ ${thresholdMeters}m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ $penaltyPoints ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
+                          : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < ${thresholdMeters}m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
                   style: TextStyle(
                     fontSize: 12,
                     color: isEnRoute ? Colors.red.shade900 : Colors.orange.shade900,
@@ -367,13 +383,21 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
               minimumSize: const Size(0, 42),
             ),
             child: Text(
-              isEnRoute ? 'HỦY (-15 ĐIỂM)' : 'ĐỒNG Ý HỦY',
+              isEnRoute ? 'HỦY ($penaltyPoints ĐIỂM)' : 'ĐỒNG Ý HỦY',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
       ),
     );
+  }
+
+  TrustPolicyConfigModel _currentTrustPolicy(BuildContext context) {
+    try {
+      return context.read<TrustPolicyBloc>().state.config;
+    } catch (_) {
+      return const TrustPolicyConfigModel();
+    }
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:paw_sos/core/config/app_config.dart';
+import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/features/auth/data/models/user_model.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
@@ -206,9 +207,30 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     }
 
     final response = await query.order('created_at', ascending: false);
-    return (response as List)
-        .map((json) => KycRequestAdminModel.fromJson(Map<String, dynamic>.from(json)))
+    final rows = (response as List)
+        .map((json) => Map<String, dynamic>.from(json))
         .toList();
+
+    return Future.wait(rows.map((json) async {
+      final signed = await Future.wait([
+        KycStorageHelper.resolveSignedUrl(
+          supabaseClient,
+          json['front_id_image_url']?.toString(),
+        ),
+        KycStorageHelper.resolveSignedUrl(
+          supabaseClient,
+          json['back_id_image_url']?.toString(),
+        ),
+        KycStorageHelper.resolveSignedUrl(
+          supabaseClient,
+          json['selfie_image_url']?.toString(),
+        ),
+      ]);
+      json['front_id_image_url'] = signed[0];
+      json['back_id_image_url'] = signed[1];
+      json['selfie_image_url'] = signed[2];
+      return KycRequestAdminModel.fromJson(json);
+    }));
   }
 
   @override

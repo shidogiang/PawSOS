@@ -57,16 +57,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
 
     if (user.accountStatus == 'suspended') {
-      final until = user.suspendedUntil;
-      if (until != null && DateTime.now().toUtc().isAfter(until.toUtc())) {
-        // Đã hết thời hạn đình chỉ -> gọi RPC tự động khôi phục
-        try {
-          await supabaseClient.rpc('check_and_restore_suspended_user');
+      // Luôn gọi RPC check_and_restore_suspended_user() để kiểm tra theo đồng hồ UTC Server
+      // (tránh lỗi clock skew khi đồng hồ thiết bị chạy chậm hơn giờ Server).
+      try {
+        final restored = await supabaseClient.rpc('check_and_restore_suspended_user');
+        if (restored == true) {
           final refreshed = await _fetchUserProfile(user.id);
           if (refreshed.accountStatus == 'active') return refreshed;
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
 
+      final until = user.suspendedUntil;
       await supabaseClient.auth.signOut();
       final untilStr = until != null
           ? '${until.toLocal().day}/${until.toLocal().month}/${until.toLocal().year} ${until.toLocal().hour.toString().padLeft(2, '0')}:${until.toLocal().minute.toString().padLeft(2, '0')}'
@@ -177,14 +178,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final userModel = await _fetchUserProfile(res.user!.id);
       final checkedUser = await _enforceAccountStatus(userModel);
 
-      // Kiểm tra chặt chẽ quyền Admin ở cả public.users lẫn RPC is_admin()
-      bool serverIsAdmin = checkedUser.isAdmin;
+      // Kiểm tra chặt chẽ (Fail-Closed): bắt buộc RPC is_admin() == true VÀ checkedUser.isAdmin == true
+      bool rpcCheck = false;
       try {
-        final rpcCheck = await supabaseClient.rpc('is_admin');
-        if (rpcCheck == true) serverIsAdmin = true;
-      } catch (_) {}
+        final rpcRes = await supabaseClient.rpc('is_admin');
+        rpcCheck = rpcRes == true;
+      } catch (_) {
+        rpcCheck = false;
+      }
 
-      if (!serverIsAdmin || !checkedUser.isAdmin) {
+      if (!(rpcCheck && checkedUser.isAdmin)) {
         await supabaseClient.auth.signOut();
         throw Exception(
           'Truy cập bị từ chối (403 Forbidden): Tài khoản "${checkedUser.fullName}" có vai trò "${checkedUser.role}", không có quyền Quản trị viên!',

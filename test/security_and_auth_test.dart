@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paw_sos/core/utils/bloc_transformers.dart';
+import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/admin/data/models/admin_models.dart';
 import 'package:paw_sos/features/admin/presentation/pages/admin_auth_screen.dart';
@@ -382,6 +383,23 @@ void main() {
         expect(digest.contains(cccd), isFalse);
         expect(PureDartSha256.hash(cccd), equals(digest));
         expect(PureDartSha256.hash('079203012346'), isNot(equals(digest)));
+
+        // OBS-06: Kiểm chứng tham chiếu bucket private kyc_documents & trích xuất path cho Signed URL
+        final ref = KycStorageHelper.buildStorageReference('uid-1/front.jpg');
+        expect(ref, equals('kyc_documents/uid-1/front.jpg'));
+        expect(KycStorageHelper.extractPrivateObjectPath(ref), equals('uid-1/front.jpg'));
+        expect(
+          KycStorageHelper.extractPrivateObjectPath(
+            'https://example.supabase.co/storage/v1/object/public/kyc_documents/uid-1/front.jpg',
+          ),
+          equals('uid-1/front.jpg'),
+        );
+        expect(
+          KycStorageHelper.extractPrivateObjectPath(
+            'https://example.supabase.co/storage/v1/object/public/report_images/kyc/uid-1/front.jpg',
+          ),
+          isNull,
+        );
       },
     );
 
