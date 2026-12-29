@@ -1,4 +1,3 @@
-import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 
@@ -82,13 +81,6 @@ class RescueRemoteDataSourceImpl implements RescueRemoteDataSource {
       });
       return response == true;
     } on PostgrestException catch (e) {
-      // Nếu DB chưa chạy v3_hybrid_security.sql (chỉ có 1 tham số p_report_id), fallback gọi bản 1 tham số
-      if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
-        final fallbackResponse = await supabaseClient.rpc('accept_rescue_mission', params: {
-          'p_report_id': reportId,
-        });
-        return fallbackResponse == true;
-      }
       throw Exception(e.message);
     }
   }
@@ -162,7 +154,7 @@ class RescueRemoteDataSourceImpl implements RescueRemoteDataSource {
     String? reason,
   }) async {
     try {
-      // Ưu tiên gọi RPC bảo mật cancel_rescue_mission (tính khoảng cách PostGIS & tự động phạt nếu hủy giữa đường)
+      // Bắt buộc gọi RPC bảo mật cancel_rescue_mission (fail-closed: luôn đo khoảng cách PostGIS & áp dụng phạt trên Server)
       final response = await supabaseClient.rpc('cancel_rescue_mission', params: {
         'p_report_id': reportId,
         'p_cancel_lat': cancelLat,
@@ -184,52 +176,6 @@ class RescueRemoteDataSourceImpl implements RescueRemoteDataSource {
         message: 'Đã hủy nhiệm vụ thành công.',
       );
     } on PostgrestException catch (e) {
-      // Nếu DB chưa chạy v3_hybrid_security.sql -> fallback cập nhật an toàn có lọc rescuer_id & status = IN_PROGRESS
-      if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
-        final userId = supabaseClient.auth.currentUser?.id;
-        if (userId == null) throw Exception('Chưa đăng nhập.');
-
-        double movedMeters = 0;
-        if (fallbackStartLat != null &&
-            fallbackStartLng != null &&
-            cancelLat != null &&
-            cancelLng != null) {
-          movedMeters = const Distance().as(
-            LengthUnit.Meter,
-            LatLng(fallbackStartLat, fallbackStartLng),
-            LatLng(cancelLat, cancelLng),
-          );
-        }
-        final isEnRoute = movedMeters >= 50.0;
-
-        final updated = await supabaseClient
-            .from('animal_reports')
-            .update({
-              'status': 'OPEN',
-              'rescuer_id': null,
-              'rescue_note': isEnRoute
-                  ? 'Hủy giữa đường (di chuyển ${movedMeters.round()}m)${reason != null && reason.isNotEmpty ? ' - $reason' : ''}'
-                  : 'Hủy tại vị trí xuất phát (di chuyển ${movedMeters.round()}m)',
-            })
-            .eq('id', reportId)
-            .eq('rescuer_id', userId)
-            .eq('status', 'IN_PROGRESS')
-            .select('id');
-
-        if ((updated as List).isEmpty) {
-          throw Exception('Không có quyền hủy ca này hoặc ca không còn ở trạng thái IN_PROGRESS.');
-        }
-
-        return CancelMissionResult(
-          success: true,
-          isEnRoute: isEnRoute,
-          movedMeters: movedMeters,
-          penaltyPoints: isEnRoute ? -15 : 0,
-          message: isEnRoute
-              ? 'Đã hủy ca giữa đường (di chuyển ${movedMeters.round()}m). Lưu ý: Hãy chạy supabase/v3_hybrid_security.sql để kích hoạt trừ -15 điểm tự động trên Server!'
-              : 'Đã hủy ca tại vị trí xuất phát (di chuyển ${movedMeters.round()}m < 50m). Không bị trừ điểm.',
-        );
-      }
       throw Exception(e.message);
     } catch (e) {
       throw Exception(e.toString().replaceAll('Exception: ', ''));

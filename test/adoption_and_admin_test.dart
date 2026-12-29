@@ -505,23 +505,46 @@ void main() {
     );
 
     test(
-      'TC-13: Chống chỉnh giờ máy (+14 ngày) & Chống nhảy cóc nộp ảnh 4 tuần (UC07, BR-09)',
+      'TC-13: Chống chỉnh giờ máy (+30 ngày Prod / +14 ngày Demo) & Chống nhảy cóc nộp ảnh 4 tuần (UC07, BR-09)',
       () {
+        addTearDown(() => AppConfig.setServerDemoMode(null));
         final realServerNow = DateTime.now().toUtc();
         final createdAt = realServerNow.subtract(const Duration(seconds: 10));
 
-        // Giả lập thiết bị bị chỉnh đồng hồ tiến 14 ngày -> serverOffset = -14 ngày
-        final tamperedView = AdoptionTrackingModel(
-          id: 'trk-tamper',
+        // 1) Mặc định Production (PAWS_DEMO_MODE=false -> 7 ngày/tuần):
+        // Giả lập thiết bị bị chỉnh đồng hồ tiến 30 ngày -> serverOffset = -30 ngày
+        expect(AppConfig.isDemoMode, isFalse);
+        expect(AppConfig.effectiveDemoMode, isFalse);
+        expect(AppConfig.trackingStageDuration, equals(const Duration(days: 7)));
+
+        final tamperedProdView = AdoptionTrackingModel(
+          id: 'trk-tamper-prod',
+          reportId: 'rep-13',
+          adopterId: 'u-13',
+          trackingStatus: 'IN_PROGRESS',
+          createdAt: createdAt.subtract(const Duration(days: 30)),
+        );
+        expect(tamperedProdView.rawElapsedWeek(serverOffset: Duration.zero), greaterThan(4));
+        const prodOffset = Duration(days: -30);
+        expect(tamperedProdView.rawElapsedWeek(serverOffset: prodOffset), equals(1));
+        expect(tamperedProdView.currentWeekWithOffset(prodOffset), equals(1));
+
+        // 2) Đồng bộ động từ Admin system_settings.demo_mode_enabled = true (2 phút/tuần) không cần rebuild:
+        AppConfig.setServerDemoMode(true);
+        expect(AppConfig.effectiveDemoMode, isTrue);
+        expect(AppConfig.trackingStageDuration, equals(const Duration(minutes: 2)));
+
+        final tamperedDemoView = AdoptionTrackingModel(
+          id: 'trk-tamper-demo',
           reportId: 'rep-13',
           adopterId: 'u-13',
           trackingStatus: 'IN_PROGRESS',
           createdAt: createdAt.subtract(const Duration(days: 14)),
         );
-        expect(tamperedView.rawElapsedWeek(serverOffset: Duration.zero), greaterThan(4));
-        const serverOffset = Duration(days: -14);
-        expect(tamperedView.rawElapsedWeek(serverOffset: serverOffset), equals(1));
-        expect(tamperedView.currentWeekWithOffset(serverOffset), equals(1));
+        expect(tamperedDemoView.rawElapsedWeek(serverOffset: Duration.zero), greaterThan(4));
+        const demoOffset = Duration(days: -14);
+        expect(tamperedDemoView.rawElapsedWeek(serverOffset: demoOffset), equals(1));
+        expect(tamperedDemoView.currentWeekWithOffset(demoOffset), equals(1));
 
         // Chống nhảy cóc: có ảnh Tuần 1 và Tuần 4 nhưng thiếu Tuần 2-3 -> không được COMPLETED
         final stage = AppConfig.trackingStageDuration;
@@ -542,6 +565,11 @@ void main() {
         expect(skipped.computeMissedWeeks(), equals([2, 3]));
         expect(skipped.isCurrentWeekSubmitted(), isTrue);
 
+        // Chuyển ngược về Production mode từ Admin (7 ngày/tuần)
+        AppConfig.setServerDemoMode(false);
+        expect(AppConfig.effectiveDemoMode, isFalse);
+        expect(AppConfig.trackingStageDuration, equals(const Duration(days: 7)));
+
         // Đủ 4/4 ảnh -> allFourWeeksSubmitted = true, không bị isExpired
         final complete = AdoptionTrackingModel(
           id: 'trk-done',
@@ -552,7 +580,7 @@ void main() {
           week3Image: 'w3.jpg',
           week4Image: 'w4.jpg',
           trackingStatus: 'COMPLETED',
-          createdAt: realServerNow.subtract(stage * 6),
+          createdAt: realServerNow.subtract(AppConfig.trackingStageDuration * 6),
         );
         expect(complete.allFourWeeksSubmitted, isTrue);
         expect(complete.isExpired(), isFalse);

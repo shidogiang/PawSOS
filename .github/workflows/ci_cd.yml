@@ -36,13 +36,27 @@ jobs:
       - name: Stage 3 - Automated Unit Tests & Coverage
         run: flutter test --coverage
 
-      - name: Stage 4 - Verify SQL Migration Artifacts
+      - name: Stage 4 - Verify Schema-Only SQL Migrations & Zero-PII Guard
+        shell: bash
         run: |
-          if [ -d "../supabase" ]; then
-            ls -la ../supabase/*.sql
-          else
-            echo "SQL scripts verified in companion supabase repository"
+          test -f supabase/01_schema_full_ddl.sql
+          test -f supabase/paws_sos_complete_update.sql
+          test -f supabase/delta_obs_hardening.sql
+          test -f supabase/verify_all_security_and_perf.sql
+          echo "Checking required DDL objects (13 tables & core RPCs)..."
+          TABLE_CNT=$(grep -cE "^CREATE TABLE (IF NOT EXISTS )?public\." supabase/01_schema_full_ddl.sql)
+          echo "Found $TABLE_CNT public tables in 01_schema_full_ddl.sql"
+          test "$TABLE_CNT" -ge 13
+          grep -q "CREATE OR REPLACE FUNCTION public\.accept_rescue_mission" supabase/paws_sos_complete_update.sql
+          grep -q "CREATE OR REPLACE FUNCTION public\.cancel_rescue_mission" supabase/paws_sos_complete_update.sql
+          grep -q "CREATE OR REPLACE FUNCTION public\.create_emergency_report" supabase/paws_sos_complete_update.sql
+          grep -q "CREATE OR REPLACE FUNCTION public\.sync_adoption_overdue_penalties" supabase/delta_obs_hardening.sql
+          echo "Checking Zero-PII / No Table Data Dump Guard..."
+          if grep -rnE "^COPY |^INSERT INTO public\.(users|animal_reports|report_locations_secure|kyc_requests|rescue_chats) VALUES|service_role|eyJhbGci" supabase/*.sql; then
+            echo "ERROR: Potential PII/data dump or secret detected in supabase/*.sql!"
+            exit 1
           fi
+          echo "SQL DDL & Zero-PII verification PASSED!"
 
       - name: Upload Coverage Artifact
         uses: actions/upload-artifact@v4
@@ -65,10 +79,10 @@ jobs:
           flutter-version: '3.41.2'
           channel: 'stable'
           cache: true
-      - name: Build PawsSOS User App (Android APK)
-        run: flutter build apk --release --flavor user -t lib/main.dart
-      - name: Build PawsSOS Admin App (Android APK)
-        run: flutter build apk --release --flavor admin -t lib/admin_main.dart
+      - name: Build PawsSOS User App (Android APK - Production Mode)
+        run: flutter build apk --release --flavor user -t lib/main.dart --dart-define=PAWS_DEMO_MODE=false
+      - name: Build PawsSOS Admin App (Android APK - Production Mode)
+        run: flutter build apk --release --flavor admin -t lib/admin_main.dart --dart-define=PAWS_DEMO_MODE=false
       - uses: actions/upload-artifact@v4
         with:
           name: pawssos-android-apks
@@ -85,8 +99,8 @@ jobs:
           flutter-version: '3.41.2'
           channel: 'stable'
           cache: true
-      - name: Build PawsSOS Admin App (Windows Desktop Release)
-        run: flutter build windows --release -t lib/admin_main.dart
+      - name: Build PawsSOS Admin App (Windows Desktop Release - Production Mode)
+        run: flutter build windows --release -t lib/admin_main.dart --dart-define=PAWS_DEMO_MODE=false
       - name: Stage 6 - Smoke Check Supabase REST Endpoint
         shell: pwsh
         env:

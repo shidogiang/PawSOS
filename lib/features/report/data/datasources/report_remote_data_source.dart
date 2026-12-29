@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -43,9 +42,8 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
     await supabaseClient.storage.from('report_images').upload(fileName, imageFile);
     final imageUrl = supabaseClient.storage.from('report_images').getPublicUrl(fileName);
 
-    // 2. Gọi RPC nguyên tử create_emergency_report (PostGIS ST_Project bán kính 200m - 450m)
-    // Đảm bảo 100% con vật nằm trong vòng tròn 500m, không bao giờ lộ vị trí thật (< 200m)
-    // và ghi đồng thời animal_reports + report_locations_secure trong 1 transaction.
+    // 2. Bắt buộc gọi RPC nguyên tử create_emergency_report (PostGIS ST_Project bán kính 200m - 450m)
+    // Fail-closed: không ghi trực tiếp từ client xuống bảng để bảo toàn giao dịch nguyên tử và nhiễu tọa độ Server.
     try {
       await supabaseClient.rpc('create_emergency_report', params: {
         'p_animal_type': animalType,
@@ -55,47 +53,9 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
         'p_lat': lat,
         'p_lng': lng,
       });
-      return;
     } on PostgrestException catch (e) {
-      // Nếu lỗi nghiệp vụ (VD: Account Restricted / Unauthorized), ném thẳng ra UI
-      if (e.message.contains('Account Restricted') || e.message.contains('Unauthorized')) {
-        throw Exception(e.message);
-      }
-      // Fallback sang thuật toán tọa độ cực phía client nếu RPC chưa khả dụng
+      throw Exception(e.message);
     }
-
-    // 3. Fallback: THUẬT TOÁN TẠO NHIỄU TỌA ĐỘ CỰC (r ∈ [200m, 450m], có quy đổi cos(lat))
-    final random = Random();
-    final radiusMeters = 200.0 + (random.nextDouble() * 250.0); // [200m, 450m] < 500m
-    final angleRadians = random.nextDouble() * 2 * pi;
-
-    final latOffset = (radiusMeters * cos(angleRadians)) / 111320.0;
-    final cosLat = cos(lat * pi / 180.0).abs().clamp(0.01, 1.0);
-    final lngOffset = (radiusMeters * sin(angleRadians)) / (111320.0 * cosLat);
-
-    final noiseLat = lat + latOffset;
-    final noiseLng = lng + lngOffset;
-
-    // Đẩy thông tin nhiễu lên bảng Công Khai (animal_reports)
-    final response = await supabaseClient.from('animal_reports').insert({
-      'reporter_id': userId,
-      'animal_type': animalType,
-      'conditions': conditions,
-      'description': note,
-      'image_url': imageUrl,
-      'noise_lat': noiseLat,
-      'noise_lng': noiseLng,
-      'status': 'OPEN'
-    }).select('id').single();
-
-    final reportId = response['id'];
-
-    // Khóa tọa độ thật vào bảng chuẩn report_locations_secure
-    await supabaseClient.from('report_locations_secure').insert({
-      'report_id': reportId,
-      'exact_lat': lat,
-      'exact_lng': lng,
-    });
   }
 
   @override

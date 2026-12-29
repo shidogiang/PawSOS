@@ -97,41 +97,10 @@ class _KycScreenState extends State<KycScreen> {
     }
   }
 
-  Future<File?> _pickPhotoWithChoice(String title, {bool preferFrontCamera = false}) async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.camera_alt)),
-                title: const Text('Chụp trực tiếp bằng Camera'),
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
-              ),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.photo_library)),
-                title: const Text('Chọn ảnh từ Thư viện (Tiện kiểm thử)'),
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (source == null) return null;
-
+  Future<File?> _captureFromCameraOnly({bool preferFrontCamera = false}) async {
     try {
       final XFile? picked = await _picker.pickImage(
-        source: source,
+        source: ImageSource.camera,
         preferredCameraDevice: preferFrontCamera ? CameraDevice.front : CameraDevice.rear,
         imageQuality: 95,
       );
@@ -142,7 +111,7 @@ class _KycScreenState extends State<KycScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Không thể lấy ảnh: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Không thể mở Camera chụp ảnh định danh: $e'), backgroundColor: Colors.red),
         );
       }
       return null;
@@ -150,21 +119,21 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   Future<void> _captureFront() async {
-    final file = await _pickPhotoWithChoice('Chụp CCCD Mặt trước');
+    final file = await _captureFromCameraOnly();
     if (file != null && mounted) setState(() => _frontIdFile = file);
   }
 
   Future<void> _captureBack() async {
-    final file = await _pickPhotoWithChoice('Chụp CCCD Mặt sau');
+    final file = await _captureFromCameraOnly();
     if (file != null && mounted) setState(() => _backIdFile = file);
   }
 
   Future<void> _captureSelfie() async {
-    final file = await _pickPhotoWithChoice('Chụp Chân dung Selfie', preferFrontCamera: true);
+    final file = await _captureFromCameraOnly(preferFrontCamera: true);
     if (file != null && mounted) setState(() => _selfieFile = file);
   }
 
-  bool get _isCccdValid => RegExp(r'^\d{9,12}$').hasMatch(_cccdCtrl.text.trim());
+  bool get _isCccdValid => RegExp(r'^\d{12}$').hasMatch(_cccdCtrl.text.trim());
 
   bool get _isAllDone =>
       _isCccdValid && _frontIdFile != null && _backIdFile != null && _selfieFile != null;
@@ -174,16 +143,9 @@ class _KycScreenState extends State<KycScreen> {
     final ext = file.path.split('.').last;
     final path = '$userId/${DateTime.now().millisecondsSinceEpoch}_$label.$ext';
 
-    // Ưu tiên bucket private `kyc_documents` (lưu tham chiếu nội bộ, hiển thị qua Signed URL)
-    // Fallback sang `report_images/kyc/...` chỉ khi bucket chưa tồn tại
-    try {
-      await client.storage.from(KycStorageHelper.kycBucket).upload(path, file);
-      return KycStorageHelper.buildStorageReference(path);
-    } catch (_) {
-      final fallbackPath = 'kyc/$path';
-      await client.storage.from('report_images').upload(fallbackPath, file);
-      return client.storage.from('report_images').getPublicUrl(fallbackPath);
-    }
+    // Bắt buộc tải lên bucket riêng tư `kyc_documents` (OBS-06, fail-closed, không fallback sang bucket công khai)
+    await client.storage.from(KycStorageHelper.kycBucket).upload(path, file);
+    return KycStorageHelper.buildStorageReference(path);
   }
 
   Future<void> _submitKyc() async {
@@ -214,31 +176,14 @@ class _KycScreenState extends State<KycScreen> {
       final selfieUrl = urls[2];
       final phone = _phoneNumber.isNotEmpty ? _phoneNumber : '+84000000000';
 
-      // 3. Gọi RPC bảo mật submit_kyc_request (cập nhật cả kyc_requests, users.kyc_status='pending' & báo cho Admin)
-      try {
-        await client.rpc('submit_kyc_request', params: {
-          'p_id_card_number_hash': cccdHash,
-          'p_front_id_image_url': frontUrl,
-          'p_back_id_image_url': backUrl,
-          'p_selfie_image_url': selfieUrl,
-          'p_submitted_phone': phone,
-        });
-      } on PostgrestException catch (e) {
-        if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
-          // Fallback nếu user chưa chạy SQL update
-          await client.from('kyc_requests').insert({
-            'user_id': userId,
-            'id_card_number_hash': cccdHash,
-            'front_id_image_url': frontUrl,
-            'back_id_image_url': backUrl,
-            'selfie_image_url': selfieUrl,
-            'submitted_phone': phone,
-            'status': 'pending',
-          });
-        } else {
-          throw Exception(e.message);
-        }
-      }
+      // 3. Bắt buộc gọi RPC bảo mật submit_kyc_request (fail-closed: không ghi thẳng bảng để bảo toàn quy tắc kiểm duyệt & thông báo Admin)
+      await client.rpc('submit_kyc_request', params: {
+        'p_id_card_number_hash': cccdHash,
+        'p_front_id_image_url': frontUrl,
+        'p_back_id_image_url': backUrl,
+        'p_selfie_image_url': selfieUrl,
+        'p_submitted_phone': phone,
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -591,7 +536,7 @@ class _KycScreenState extends State<KycScreen> {
                               keyboardType: TextInputType.number,
                               maxLength: 12,
                               decoration: InputDecoration(
-                                labelText: 'Số CCCD / CMND (9–12 chữ số) *',
+                                labelText: 'Số CCCD (đúng 12 chữ số) *',
                                 hintText: 'VD: 079203012345',
                                 prefixIcon: const Icon(Icons.credit_card),
                                 counterText: '',

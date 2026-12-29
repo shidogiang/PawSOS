@@ -61,12 +61,15 @@ class AdoptionRemoteDataSourceImpl implements AdoptionRemoteDataSource {
     int newlyPenalized = 0;
     int totalDeducted = 0;
 
-    // 1. Gọi RPC đồng bộ giờ Server & tự động trừ điểm các tuần trễ hạn (Cơ chế Lai #2 + Lỗi 7)
+    // 1. Gọi RPC đồng bộ giờ Server, đọc cờ demo_mode_enabled từ system_settings & tự động phạt tuần trễ hạn
     try {
       final syncRes = await supabaseClient.rpc('sync_adoption_overdue_penalties', params: {
-        'p_is_demo_mode': AppConfig.isDemoMode,
+        'p_is_demo_mode': AppConfig.effectiveDemoMode,
       });
       if (syncRes is Map) {
+        if (syncRes['demo_mode_enabled'] is bool) {
+          AppConfig.setServerDemoMode(syncRes['demo_mode_enabled'] as bool);
+        }
         final serverNowStr = syncRes['server_now']?.toString();
         if (serverNowStr != null) {
           final serverNow = DateTime.tryParse(serverNowStr)?.toUtc();
@@ -78,7 +81,6 @@ class AdoptionRemoteDataSourceImpl implements AdoptionRemoteDataSource {
         totalDeducted = (syncRes['total_deducted_points'] as num?)?.toInt() ?? 0;
       }
     } catch (_) {
-      // Fallback lấy giờ Server nếu chưa chạy v3 SQL
       try {
         final timeRes = await supabaseClient.rpc('get_server_time');
         if (timeRes != null) {
@@ -154,74 +156,29 @@ class AdoptionRemoteDataSourceImpl implements AdoptionRemoteDataSource {
           .from('adoption_images')
           .getPublicUrl('$trackingId/$fileName');
 
-      // Ưu tiên gọi RPC bảo mật chống gian lận theo giờ Server (Lỗi 7)
-      try {
-        final rpcRes = await supabaseClient.rpc('submit_adoption_weekly_photo', params: {
-          'p_tracking_id': trackingId,
-          'p_image_url': imageUrl,
-          'p_is_demo_mode': AppConfig.isDemoMode,
-        });
+      // Bắt buộc gọi RPC bảo mật chống gian lận theo giờ Server (fail-closed: không ghi trực tiếp xuống bảng)
+      final rpcRes = await supabaseClient.rpc('submit_adoption_weekly_photo', params: {
+        'p_tracking_id': trackingId,
+        'p_image_url': imageUrl,
+        'p_is_demo_mode': AppConfig.effectiveDemoMode,
+      });
 
-        if (rpcRes is Map) {
-          return AdoptionSubmitResult(
-            success: rpcRes['success'] == true,
-            submittedWeek: (rpcRes['submitted_week'] as num?)?.toInt() ?? week,
-            trackingStatus: rpcRes['tracking_status']?.toString() ?? 'IN_PROGRESS',
-            allWeeksCompleted: rpcRes['all_weeks_completed'] == true,
-            message: rpcRes['message']?.toString() ?? 'Đã nộp ảnh Tuần $week thành công!',
-          );
+      if (rpcRes is Map) {
+        if (rpcRes['demo_mode_enabled'] is bool) {
+          AppConfig.setServerDemoMode(rpcRes['demo_mode_enabled'] as bool);
         }
-      } on PostgrestException catch (e) {
-        if (e.code != 'PGRST202' && !e.message.contains('Could not find the function')) {
-          throw Exception(e.message);
-        }
+        return AdoptionSubmitResult(
+          success: rpcRes['success'] == true,
+          submittedWeek: (rpcRes['submitted_week'] as num?)?.toInt() ?? week,
+          trackingStatus: rpcRes['tracking_status']?.toString() ?? 'IN_PROGRESS',
+          allWeeksCompleted: rpcRes['all_weeks_completed'] == true,
+          message: rpcRes['message']?.toString() ?? 'Đã nộp ảnh Tuần $week thành công!',
+        );
       }
 
-      // Fallback an toàn nếu user chưa chạy v3_hybrid_security.sql:
-      // Vẫn kiểm tra đủ 4 ảnh mới cho COMPLETED, tuyệt đối không cho nhảy cóc lên Tuần 4!
-      final existing = await supabaseClient
-          .from('adoption_tracking')
-          .select()
-          .eq('id', trackingId)
-          .single();
-
-      final model = AdoptionTrackingModel.fromJson(Map<String, dynamic>.from(existing));
-      if (model.isExpired()) {
-        throw Exception('Hồ sơ theo dõi 4 tuần đã hết hạn, không thể nộp ảnh.');
-      }
-
-      final columnName = 'week_${week}_image';
-      final w1 = week == 1 ? imageUrl : model.week1Image;
-      final w2 = week == 2 ? imageUrl : model.week2Image;
-      final w3 = week == 3 ? imageUrl : model.week3Image;
-      final w4 = week == 4 ? imageUrl : model.week4Image;
-
-      final allFour = (w1 != null && w1.isNotEmpty) &&
-          (w2 != null && w2.isNotEmpty) &&
-          (w3 != null && w3.isNotEmpty) &&
-          (w4 != null && w4.isNotEmpty);
-
-      final hasMissed = model.computeMissedWeeks().isNotEmpty;
-      final newStatus = allFour ? 'COMPLETED' : (hasMissed ? 'OVERDUE' : 'IN_PROGRESS');
-
-      await supabaseClient.from('adoption_tracking').update({
-        columnName: imageUrl,
-        'current_week': week,
-        'tracking_status': newStatus,
-        'is_overdue': newStatus == 'OVERDUE',
-      }).eq('id', trackingId);
-
-      return AdoptionSubmitResult(
-        success: true,
-        submittedWeek: week,
-        trackingStatus: newStatus,
-        allWeeksCompleted: allFour,
-        message: allFour
-            ? 'Chúc mừng! Bạn đã nộp đủ 4/4 tuần và hoàn thành theo dõi nhận nuôi.'
-            : (week == 4 && !allFour
-                ? 'Đã nộp ảnh Tuần 4, nhưng do thiếu tuần trước nên hồ sơ ở trạng thái TRỄ HẠN chờ Admin hậu kiểm!'
-                : 'Tuyệt vời! Đã nộp ảnh Tuần $week thành công.'),
-      );
+      throw Exception('Phản hồi không hợp lệ từ thủ tục submit_adoption_weekly_photo.');
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
     } catch (e) {
       throw Exception(e.toString().replaceAll('Exception: ', ''));
     }

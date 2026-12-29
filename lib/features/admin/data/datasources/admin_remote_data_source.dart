@@ -286,29 +286,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     required String newStatus,
     String? adminNote,
   }) async {
-    try {
-      await supabaseClient.rpc('admin_update_report_status', params: {
-        'p_report_id': reportId,
-        'p_new_status': newStatus,
-        'p_reason': (adminNote != null && adminNote.trim().isNotEmpty)
-            ? adminNote.trim()
-            : 'Quản trị viên cập nhật trạng thái',
-      });
-      return;
-    } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202' && !e.message.contains('Could not find the function')) {
-        throw Exception(e.message);
-      }
-    }
-
-    final updateData = <String, dynamic>{'status': newStatus};
-    if (adminNote != null && adminNote.trim().isNotEmpty) {
-      updateData['rescue_note'] = '[ADMIN]: ${adminNote.trim()}';
-    }
-    if (newStatus == 'OPEN') {
-      updateData['rescuer_id'] = null;
-    }
-    await supabaseClient.from('animal_reports').update(updateData).eq('id', reportId);
+    // Bắt buộc thực thi qua RPC để ghi vết admin_audit_logs (fail-closed)
+    await supabaseClient.rpc('admin_update_report_status', params: {
+      'p_report_id': reportId,
+      'p_new_status': newStatus,
+      'p_reason': (adminNote != null && adminNote.trim().isNotEmpty)
+          ? adminNote.trim()
+          : 'Quản trị viên cập nhật trạng thái',
+    });
   }
 
   @override
@@ -316,18 +301,11 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     required String reportId,
     required String reason,
   }) async {
-    try {
-      await supabaseClient.rpc('admin_delete_report', params: {
-        'p_report_id': reportId,
-        'p_reason': reason.trim(),
-      });
-      return;
-    } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202' && !e.message.contains('Could not find the function')) {
-        throw Exception(e.message);
-      }
-    }
-    await supabaseClient.from('animal_reports').delete().eq('id', reportId);
+    // Bắt buộc thực thi qua RPC để kiểm tra lý do >= 5 ký tự & ghi admin_audit_logs (fail-closed)
+    await supabaseClient.rpc('admin_delete_report', params: {
+      'p_report_id': reportId,
+      'p_reason': reason.trim(),
+    });
   }
 
   @override
@@ -371,27 +349,13 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     required String resolutionNote,
     bool markReportFake = false,
   }) async {
-    try {
-      await supabaseClient.rpc('admin_resolve_dispute', params: {
-        'p_dispute_id': disputeId,
-        'p_decision': decision,
-        'p_resolution_note': resolutionNote.trim(),
-        'p_mark_report_fake': markReportFake,
-      });
-      return;
-    } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202' && !e.message.contains('Could not find the function')) {
-        throw Exception(e.message);
-      }
-    }
-
-    final adminId = supabaseClient.auth.currentUser?.id;
-    await supabaseClient.from('report_disputes').update({
-      'status': decision,
-      'resolved_by': adminId,
-      'resolution_note': resolutionNote.trim(),
-      'resolved_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', disputeId);
+    // Bắt buộc thực thi qua RPC để đánh dấu FAKE_REPORT đồng bộ & ghi admin_audit_logs (fail-closed)
+    await supabaseClient.rpc('admin_resolve_dispute', params: {
+      'p_dispute_id': disputeId,
+      'p_decision': decision,
+      'p_resolution_note': resolutionNote.trim(),
+      'p_mark_report_fake': markReportFake,
+    });
   }
 
   @override
@@ -505,35 +469,23 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     required bool isApproved,
     required String adminNote,
   }) async {
-    try {
-      await supabaseClient.rpc('admin_verify_adoption', params: {
-        'p_tracking_id': trackingId,
-        'p_is_approved': isApproved,
-        'p_admin_note': adminNote.trim(),
-      });
-      return;
-    } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202' && !e.message.contains('Could not find the function')) {
-        throw Exception(e.message);
-      }
-    }
-
-    final adminId = supabaseClient.auth.currentUser?.id;
-    await supabaseClient.from('adoption_tracking').update({
-      'verified_by_admin': isApproved,
-      'verified_by': adminId,
-      'admin_note': adminNote.trim(),
-      'verified_at': DateTime.now().toUtc().toIso8601String(),
-      'tracking_status': isApproved ? 'COMPLETED' : 'FAILED',
-    }).eq('id', trackingId);
+    // Bắt buộc thực thi qua RPC để ghi thông báo & admin_audit_logs (fail-closed)
+    await supabaseClient.rpc('admin_verify_adoption', params: {
+      'p_tracking_id': trackingId,
+      'p_is_approved': isApproved,
+      'p_admin_note': adminNote.trim(),
+    });
   }
 
   @override
   Future<Map<String, dynamic>> triggerAutoOverdueScan() async {
     final res = await supabaseClient.rpc('sync_adoption_overdue_penalties', params: {
-      'p_is_demo_mode': AppConfig.isDemoMode,
+      'p_is_demo_mode': AppConfig.effectiveDemoMode,
     });
     if (res is Map) {
+      if (res['demo_mode_enabled'] is bool) {
+        AppConfig.setServerDemoMode(res['demo_mode_enabled'] as bool);
+      }
       return Map<String, dynamic>.from(res);
     }
     return {'newly_penalized_weeks': 0, 'total_deducted_points': 0};

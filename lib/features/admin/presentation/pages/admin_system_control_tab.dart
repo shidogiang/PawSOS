@@ -123,48 +123,73 @@ class _AdminSystemControlTabState extends State<AdminSystemControlTab> {
   }
 
   void _showEditSettingDialog(SystemSettingModel setting) {
+    final isBooleanSetting = setting.key == 'demo_mode_enabled';
+    bool boolVal = setting.value.trim().toLowerCase() == 'true';
     final valCtrl = TextEditingController(text: setting.value);
     final reasonCtrl = TextEditingController(text: 'Điều chỉnh chính sách bảo mật vận hành');
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Sửa tham số: ${setting.key}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(setting.description, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: valCtrl,
-              decoration: const InputDecoration(labelText: 'Giá trị mới *'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Lý do thay đổi (Lưu vào Audit Log) *'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Sửa tham số: ${setting.key}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(setting.description, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+              const SizedBox(height: 12),
+              if (isBooleanSetting)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    boolVal ? 'ĐANG BẬT Demo (1 tuần = 2 phút)' : 'ĐANG TẮT Demo (1 tuần = 7 ngày thực tế)',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text(
+                    'Thay đổi áp dụng trực tiếp cho Server RPC & bộ đếm User App không cần build lại.',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  value: boolVal,
+                  onChanged: (v) {
+                    setDialogState(() {
+                      boolVal = v;
+                      valCtrl.text = v ? 'true' : 'false';
+                    });
+                  },
+                )
+              else
+                TextField(
+                  controller: valCtrl,
+                  decoration: const InputDecoration(labelText: 'Giá trị mới *'),
+                ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Lý do thay đổi (Lưu vào Audit Log) *'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            ElevatedButton(
+              onPressed: () {
+                final newValue = isBooleanSetting ? (boolVal ? 'true' : 'false') : valCtrl.text.trim();
+                if (newValue.isEmpty || reasonCtrl.text.trim().isEmpty) return;
+                context.read<AdminBloc>().add(
+                      AdminUpdateSystemSettingEvent(
+                        key: setting.key,
+                        value: newValue,
+                        reason: reasonCtrl.text.trim(),
+                      ),
+                    );
+                Navigator.pop(ctx);
+              },
+              child: const Text('Lưu & Ghi Log'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          ElevatedButton(
-            onPressed: () {
-              if (valCtrl.text.trim().isEmpty || reasonCtrl.text.trim().isEmpty) return;
-              context.read<AdminBloc>().add(
-                    AdminUpdateSystemSettingEvent(
-                      key: setting.key,
-                      value: valCtrl.text.trim(),
-                      reason: reasonCtrl.text.trim(),
-                    ),
-                  );
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu & Ghi Log'),
-          ),
-        ],
       ),
     );
   }
