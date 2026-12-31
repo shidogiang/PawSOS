@@ -27,16 +27,27 @@ class CompleteMission extends RescueEvent {
   final dynamic imageFile;
   final String resultStatus;
   final String note;
+  final double? rescuerLat;
+  final double? rescuerLng;
 
   CompleteMission(
     this.reportId,
     this.imageFile,
     this.resultStatus,
-    this.note,
-  );
+    this.note, {
+    this.rescuerLat,
+    this.rescuerLng,
+  });
 
   @override
-  List<Object?> get props => [reportId, imageFile, resultStatus, note];
+  List<Object?> get props => [
+        reportId,
+        imageFile,
+        resultStatus,
+        note,
+        rescuerLat,
+        rescuerLng,
+      ];
 }
 
 class CancelMissionEvent extends RescueEvent {

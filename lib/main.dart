@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:paw_sos/core/config/app_config.dart';
+import 'package:paw_sos/core/notifications/device_notification_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/core/settings/app_settings_repository.dart';
 import 'package:paw_sos/core/theme/app_theme.dart';
@@ -22,12 +23,14 @@ import 'package:paw_sos/features/message/domain/usecases/send_image_message_usec
 import 'package:paw_sos/features/message/domain/usecases/send_message_usecase.dart';
 import 'package:paw_sos/features/message/domain/usecases/stream_message_usecase.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_bloc.dart';
+import 'package:paw_sos/features/message/presentation/pages/chat_screen.dart';
 import 'package:paw_sos/features/notification/data/datasources/noti_remote_datasource.dart';
 import 'package:paw_sos/features/notification/data/repositories/noti_repository_impl.dart';
 import 'package:paw_sos/features/notification/domain/usecases/mark_all_noti_usecase.dart';
 import 'package:paw_sos/features/notification/domain/usecases/mark_noti_usecase.dart';
 import 'package:paw_sos/features/notification/domain/usecases/stream_usecase.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
+import 'package:paw_sos/features/notification/presentation/pages/notification_screen.dart';
 import 'package:paw_sos/features/profile/data/datasources/profile_remote_datasource.dart';
 import 'package:paw_sos/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:paw_sos/features/profile/domain/usecases/get_profile_usecase.dart';
@@ -161,14 +164,60 @@ void main() async {
   );
 }
 
-class PawsSOSApp extends StatelessWidget {
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+class PawsSOSApp extends StatefulWidget {
   const PawsSOSApp({super.key});
+
+  @override
+  State<PawsSOSApp> createState() => _PawsSOSAppState();
+}
+
+class _PawsSOSAppState extends State<PawsSOSApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    DeviceNotificationService.instance.onNotificationTapped = _handleDeviceNotificationTap;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    DeviceNotificationService.instance
+        .setAppInForeground(state == AppLifecycleState.resumed);
+  }
+
+  void _handleDeviceNotificationTap(String reportId, String senderName, String type) {
+    final nav = rootNavigatorKey.currentState;
+    if (nav == null) return;
+    if (type.toUpperCase() == 'CHAT' && reportId.isNotEmpty) {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            reporterName: senderName,
+            reportId: reportId,
+          ),
+        ),
+      );
+    } else {
+      nav.push(
+        MaterialPageRoute(builder: (_) => const NotificationScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AppSettingsBloc, AppSettingsState>(
       builder: (context, settings) {
         return MaterialApp(
+          navigatorKey: rootNavigatorKey,
           title: 'Paws SOS',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,

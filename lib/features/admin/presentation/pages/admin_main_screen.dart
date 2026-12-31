@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_state.dart';
@@ -7,6 +8,7 @@ import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
 import '../bloc/admin_state.dart';
+import '../widgets/admin_filter_chip.dart';
 import 'admin_auth_screen.dart';
 import 'admin_sos_disputes_tabs.dart';
 import 'admin_system_control_tab.dart';
@@ -78,6 +80,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       ],
       child: BlocBuilder<AdminBloc, AdminState>(
         builder: (context, state) {
+          final theme = Theme.of(context);
+          final isDark = theme.brightness == Brightness.dark;
           final isWide = MediaQuery.of(context).size.width >= 850;
           final pages = [
             _AdminOverviewTab(onSelectTab: _navigateToTab),
@@ -89,7 +93,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ];
 
           return Scaffold(
-            backgroundColor: Colors.grey.shade100,
+            backgroundColor: theme.scaffoldBackgroundColor,
             appBar: AppBar(
               backgroundColor: const Color(0xFF0F172A),
               foregroundColor: Colors.white,
@@ -137,6 +141,17 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     ),
                   ),
                 IconButton(
+                  tooltip: isDark ? 'Chuyển sang Giao diện Sáng' : 'Chuyển sang Giao diện Tối',
+                  icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                  onPressed: () {
+                    try {
+                      context.read<AppSettingsBloc>().add(
+                            ChangeThemeModeEvent(isDark ? ThemeMode.light : ThemeMode.dark),
+                          );
+                    } catch (_) {}
+                  },
+                ),
+                IconButton(
                   tooltip: 'Làm mới dữ liệu',
                   icon: const Icon(Icons.refresh),
                   onPressed: () => context.read<AdminBloc>().add(LoadAdminDashboard()),
@@ -176,7 +191,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                               selectedIndex: _selectedIndex,
                               onDestinationSelected: _navigateToTab,
                               extended: MediaQuery.of(context).size.width >= 1100,
-                              backgroundColor: Colors.white,
+                              backgroundColor: theme.cardColor,
                               selectedIconTheme: const IconThemeData(color: Color(0xFFF43F5E)),
                               selectedLabelTextStyle: const TextStyle(
                                 color: Color(0xFFF43F5E),
@@ -240,7 +255,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 : NavigationBar(
                     selectedIndex: _selectedIndex,
                     onDestinationSelected: _navigateToTab,
-                    backgroundColor: Colors.white,
+                    backgroundColor: theme.cardColor,
                     indicatorColor: const Color(0xFFF43F5E).withValues(alpha: 0.15),
                     destinations: [
                       const NavigationDestination(
@@ -303,6 +318,10 @@ class _AdminOverviewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AdminBloc, AdminState>(
       builder: (context, state) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final textColor = theme.colorScheme.onSurface;
+        final mutedColor = isDark ? Colors.white60 : Colors.grey.shade600;
         final s = state.stats;
         return RefreshIndicator(
           onRefresh: () async {
@@ -311,9 +330,9 @@ class _AdminOverviewTab extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 'Chỉ số Vận hành Thời gian thực',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
               ),
               const SizedBox(height: 12),
               GridView.count(
@@ -325,6 +344,7 @@ class _AdminOverviewTab extends StatelessWidget {
                 childAspectRatio: 1.55,
                 children: [
                   _buildKpiCard(
+                    context,
                     title: 'KYC chờ duyệt',
                     value: '${s.pendingKycCount}',
                     subtitle: 'Cần xác minh CCCD',
@@ -333,6 +353,7 @@ class _AdminOverviewTab extends StatelessWidget {
                     onTap: () => onSelectTab(1),
                   ),
                   _buildKpiCard(
+                    context,
                     title: 'Khiếu nại chờ xử lý',
                     value: '${s.pendingDisputesCount}',
                     subtitle: 'Tố cáo SOS / Vi phạm',
@@ -341,6 +362,7 @@ class _AdminOverviewTab extends StatelessWidget {
                     onTap: () => onSelectTab(3),
                   ),
                   _buildKpiCard(
+                    context,
                     title: 'SOS đang mở / cứu hộ',
                     value: '${s.openReportsCount} / ${s.inProgressReportsCount}',
                     subtitle: 'Mở / Đang thực hiện',
@@ -349,6 +371,7 @@ class _AdminOverviewTab extends StatelessWidget {
                     onTap: () => onSelectTab(2),
                   ),
                   _buildKpiCard(
+                    context,
                     title: 'Chờ hậu kiểm nhận nuôi',
                     value: '${s.pendingAdoptionVerifyCount}',
                     subtitle: 'Theo dõi 4 tuần',
@@ -357,6 +380,7 @@ class _AdminOverviewTab extends StatelessWidget {
                     onTap: () => onSelectTab(3),
                   ),
                   _buildKpiCard(
+                    context,
                     title: 'Tổng người dùng',
                     value: '${s.totalUsersCount}',
                     subtitle: '${s.rescuersCount} Hiệp sĩ cứu hộ',
@@ -365,6 +389,7 @@ class _AdminOverviewTab extends StatelessWidget {
                     onTap: () => onSelectTab(4),
                   ),
                   _buildKpiCard(
+                    context,
                     title: 'Tài khoản bị hạn chế',
                     value: '${s.restrictedUsersCount}',
                     subtitle: 'Suspended / Banned',
@@ -378,19 +403,29 @@ class _AdminOverviewTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.security, size: 20, color: Color(0xFF0F172A)),
-                      SizedBox(width: 8),
-                      Text(
-                        'Nhật ký Kiểm toán Bất biến (admin_audit_logs)',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.security,
+                          size: 20,
+                          color: isDark ? const Color(0xFFF43F5E) : const Color(0xFF0F172A),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Nhật ký Kiểm toán Bất biến (admin_audit_logs)',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${state.filteredAuditLogs.length}/${state.auditLogs.length} bản ghi',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, color: mutedColor),
                   ),
                 ],
               ),
@@ -410,15 +445,10 @@ class _AdminOverviewTab extends StatelessWidget {
                       {'key': 'ADMIN', 'label': 'Hệ thống / Admin'},
                     ])
                       Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(
-                            item['label']!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: state.auditCategoryFilter == item['key'] ? Colors.white : Colors.black87,
-                            ),
-                          ),
+                        padding: const EdgeInsets.only(right: 8),
+                        child: AdminFilterChip(
+                          label: item['label']!,
+                          fontSize: 12,
                           selected: state.auditCategoryFilter == item['key'],
                           selectedColor: const Color(0xFF0F172A),
                           onSelected: (_) {
@@ -434,20 +464,20 @@ class _AdminOverviewTab extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: theme.cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: isDark ? Colors.white12 : Colors.grey.shade200),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Text(
                       'Chưa có bản ghi kiểm toán nào khớp bộ lọc. Mọi thao tác Admin (duyệt KYC, mở két sắt GPS, phạt điểm, đổi cấu hình, phát thông báo...) đều được lưu bất biến tại đây.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                      style: TextStyle(color: mutedColor, fontSize: 13),
                     ),
                   ),
                 )
               else
-                ...state.filteredAuditLogs.map((log) => _buildAuditLogTile(log)),
+                ...state.filteredAuditLogs.map((log) => _buildAuditLogTile(context, log)),
             ],
           ),
         );
@@ -455,7 +485,8 @@ class _AdminOverviewTab extends StatelessWidget {
     );
   }
 
-  Widget _buildKpiCard({
+  Widget _buildKpiCard(
+    BuildContext context, {
     required String title,
     required String value,
     required String subtitle,
@@ -463,16 +494,18 @@ class _AdminOverviewTab extends StatelessWidget {
     required Color color,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
+          border: Border.all(color: color.withValues(alpha: isDark ? 0.38 : 0.25)),
+          boxShadow: isDark ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,14 +517,18 @@ class _AdminOverviewTab extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white70 : Colors.grey.shade700,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
+                    color: color.withValues(alpha: isDark ? 0.2 : 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(icon, size: 16, color: color),
@@ -504,7 +541,7 @@ class _AdminOverviewTab extends StatelessWidget {
             ),
             Text(
               subtitle,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+              style: TextStyle(fontSize: 11, color: isDark ? Colors.white54 : Colors.grey.shade500),
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -513,7 +550,9 @@ class _AdminOverviewTab extends StatelessWidget {
     );
   }
 
-  Widget _buildAuditLogTile(AdminAuditLogModel log) {
+  Widget _buildAuditLogTile(BuildContext context, AdminAuditLogModel log) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     IconData icon = Icons.verified_user_outlined;
     Color color = Colors.indigo;
     if (log.action.contains('LOCATION')) {
@@ -531,16 +570,16 @@ class _AdminOverviewTab extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.grey.shade200),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: color.withValues(alpha: 0.12),
+            backgroundColor: color.withValues(alpha: isDark ? 0.22 : 0.12),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
@@ -554,23 +593,30 @@ class _AdminOverviewTab extends StatelessWidget {
                     Expanded(
                       child: Text(
                         log.action,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
                     ),
                     Text(
                       log.createdAt.toLocal().toString().substring(0, 16),
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white54 : Colors.grey.shade500),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Admin: ${log.adminName} • Bảng: ${log.targetTable} (#${log.targetId.length >= 8 ? log.targetId.substring(0, 8) : log.targetId})',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                  style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.grey.shade700),
                 ),
                 if (log.reason != null && log.reason!.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Text('Lý do: ${log.reason}', style: const TextStyle(fontSize: 12)),
+                  Text(
+                    'Lý do: ${log.reason}',
+                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                  ),
                 ],
               ],
             ),
@@ -632,7 +678,7 @@ class _AdminKycTab extends StatelessWidget {
         return Column(
           children: [
             Container(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -642,11 +688,8 @@ class _AdminKycTab extends StatelessWidget {
                     final isSelected = state.kycStatusFilter == val;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(
-                          f['label']!,
-                          style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : Colors.black87),
-                        ),
+                      child: AdminFilterChip(
+                        label: f['label']!,
                         selected: isSelected,
                         selectedColor: const Color(0xFFF43F5E),
                         onSelected: (_) {
@@ -695,6 +738,8 @@ class _AdminKycTab extends StatelessWidget {
   }
 
   Widget _buildKycCard(BuildContext context, KycRequestAdminModel req) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isPending = req.status == 'pending';
     Color badgeColor = Colors.orange;
     if (req.status == 'verified') badgeColor = Colors.green;
@@ -704,10 +749,10 @@ class _AdminKycTab extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isPending ? Colors.blue.shade300 : Colors.grey.shade200,
+          color: isPending ? Colors.blue.shade300 : (isDark ? Colors.white12 : Colors.grey.shade200),
           width: isPending ? 1.5 : 1,
         ),
       ),
@@ -723,11 +768,11 @@ class _AdminKycTab extends StatelessWidget {
                   children: [
                     Text(
                       req.userFullName,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
                     ),
                     Text(
                       'SĐT: ${req.submittedPhone} • Điểm hiện tại: ${req.userTrustScore}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -735,7 +780,7 @@ class _AdminKycTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
+                  color: badgeColor.withValues(alpha: isDark ? 0.22 : 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -748,7 +793,11 @@ class _AdminKycTab extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Hash CCCD: ${req.idCardNumberHash}',
-            style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: Colors.grey.shade700),
+            style: TextStyle(
+              fontSize: 11,
+              fontFamily: 'monospace',
+              color: isDark ? Colors.white70 : Colors.grey.shade700,
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -842,7 +891,9 @@ class _AdminKycTab extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(
                 height: 84,
-                color: Colors.grey.shade200,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF262A36)
+                    : Colors.grey.shade200,
                 child: const Center(child: Icon(Icons.broken_image, color: Colors.grey)),
               ),
             ),

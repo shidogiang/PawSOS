@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/notifications/device_notification_service.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/message/data/models/message_model.dart';
@@ -36,11 +37,13 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    DeviceNotificationService.instance.setActiveChat(widget.reportId);
     context.read<ChatBloc>().add(StartListeningChat(widget.reportId));
   }
 
   @override
   void dispose() {
+    DeviceNotificationService.instance.clearActiveChat(widget.reportId);
     _msgCtrl.dispose();
     super.dispose();
   }

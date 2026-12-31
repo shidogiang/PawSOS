@@ -35,13 +35,17 @@ class RescueRepositoryImpl implements RescueRepository {
     String reportId,
     dynamic photoFile,
     String resultStatus,
-    String note,
-  ) async {
+    String note, {
+    double? rescuerLat,
+    double? rescuerLng,
+  }) async {
     return await remoteDataSource.completeMission(
       reportId: reportId,
       imageFile: photoFile,
       resultStatus: resultStatus,
       note: note,
+      rescuerLat: rescuerLat,
+      rescuerLng: rescuerLng,
     );
   }
 

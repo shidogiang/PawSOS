@@ -1,15 +1,18 @@
 
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/utils/external_launcher.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
-import 'dart:convert';
-import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../report/data/models/animal_report_model.dart';
@@ -47,10 +50,26 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
 
   bool _isLoading = true;
   bool _isCheckingCancelGps = false;
+  bool _isCheckingArrivalGps = false;
   String _distanceStr = 'Đang tính...';
   String _durationStr = '-- phút';
   String _reporterName = 'Người báo cáo';
   String? _reporterPhone;
+  StreamSubscription<Position>? _positionSub;
+
+  double? get _directDistanceMeters {
+    if (_rescuerLocation == null || _animalExactLocation == null) return null;
+    return const Distance().as(
+      LengthUnit.Meter,
+      _rescuerLocation!,
+      _animalExactLocation!,
+    );
+  }
+
+  String _formatMeters(double meters) {
+    if (meters >= 1000) return '${(meters / 1000).toStringAsFixed(1)} km';
+    return '${meters.round()} m';
+  }
 
   @override
   void initState() {
@@ -78,8 +97,107 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
 
     // Delay 600ms để màn hình trượt ra xong xuôi mới gọi GPS, chống giật lag UI
     Future.delayed(const Duration(milliseconds: 600), () {
-      if (mounted) _initializeTacticalMap();
+      if (mounted) {
+        _initializeTacticalMap();
+        _startLivePositionTracking();
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _positionSub?.cancel();
+    super.dispose();
+  }
+
+  void _startLivePositionTracking() {
+    _positionSub?.cancel();
+    try {
+      _positionSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      ).listen(
+        (pos) {
+          if (!mounted) return;
+          setState(() {
+            _rescuerLocation = LatLng(pos.latitude, pos.longitude);
+            _startLocation ??= _rescuerLocation;
+          });
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _handleArrivedTap(BuildContext context) async {
+    if (_isCheckingArrivalGps) return;
+    setState(() => _isCheckingArrivalGps = true);
+
+    try {
+      try {
+        context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+      } catch (_) {}
+
+      final liveResult = await LocationService.instance.getCurrentLocation(
+        highAccuracy: true,
+        forceRefresh: true,
+      );
+      if (!mounted) return;
+
+      LatLng? currentLoc = _rescuerLocation;
+      if (liveResult.isSuccess && liveResult.position != null) {
+        currentLoc = LatLng(liveResult.position!.latitude, liveResult.position!.longitude);
+        setState(() => _rescuerLocation = currentLoc);
+      }
+
+      if (!context.mounted) return;
+      final maxDist = _currentTrustPolicy(context).completeMissionMaxDistanceMeters;
+
+      if (currentLoc == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              liveResult.errorMessage ??
+                  'Không xác định được GPS hiện tại. Vui lòng bật GPS để xác minh bạn đang ở trong bán kính $maxDist m!',
+            ),
+            backgroundColor: Colors.orange.shade800,
+          ),
+        );
+        return;
+      }
+
+      final target = _animalExactLocation;
+      if (target != null) {
+        final distMeters = const Distance().as(LengthUnit.Meter, currentLoc, target);
+        if (distMeters > maxDist) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Bạn còn cách vị trí ca cứu hộ ${_formatMeters(distMeters)} (yêu cầu ≤ $maxDist m). Hãy di chuyển sát hiện trường trước khi bấm "Đã tới nơi"!',
+              ),
+              backgroundColor: Colors.red.shade700,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+          return;
+        }
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RescueConfirmationScreen(
+            mission: widget.mission,
+            exactTargetLocation: target,
+            initialRescuerLocation: currentLoc,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isCheckingArrivalGps = false);
+    }
   }
 
   Future<void> _initializeTacticalMap() async {
@@ -265,136 +383,150 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              isEnRoute ? Icons.gpp_bad_rounded : Icons.warning_amber_rounded,
-              color: isEnRoute ? Colors.red : Colors.orange,
-              size: 28,
-            ),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('Xác minh GPS & Hủy cứu hộ')),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) {
+        final dialogTheme = Theme.of(ctx);
+        final isDark = dialogTheme.brightness == Brightness.dark;
+        return AlertDialog(
+          title: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'ĐỐI CHIẾU VỊ TRÍ TỰ ĐỘNG (ANTI-ABANDON)',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      startLoc != null
-                          ? '• Xuất phát: ${startLoc.latitude.toStringAsFixed(5)}, ${startLoc.longitude.toStringAsFixed(5)}'
-                          : '• Xuất phát: Chưa ghi nhận GPS',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    Text(
-                      currentCancelLocation != null
-                          ? '• Hiện tại:  ${currentCancelLocation.latitude.toStringAsFixed(5)}, ${currentCancelLocation.longitude.toStringAsFixed(5)}'
-                          : '• Hiện tại:  Không đo được tín hiệu GPS',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      hasValidCoords
-                          ? '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: $thresholdMeters m)'
-                          : '• Quãng đường: Không thể đo do mất tín hiệu GPS',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isEnRoute ? Colors.red.shade700 : Colors.green.shade700,
-                      ),
-                    ),
-                  ],
-                ),
+              Icon(
+                isEnRoute ? Icons.gpp_bad_rounded : Icons.warning_amber_rounded,
+                color: isEnRoute ? Colors.red : Colors.orange,
+                size: 28,
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isEnRoute ? Colors.red.shade50 : Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isEnRoute ? Colors.red.shade200 : Colors.orange.shade200,
-                  ),
-                ),
-                child: Text(
-                  !hasValidCoords
-                      ? 'ℹ️ Hiện không lấy được tín hiệu GPS để đo khoảng cách. Hệ thống sẽ không dùng tọa độ giả và chỉ ghi cảnh cáo (0 điểm) rồi mở lại ca trên Radar.'
-                      : isEnRoute
-                          ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ ${thresholdMeters}m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ $penaltyPoints ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
-                          : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < ${thresholdMeters}m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isEnRoute ? Colors.red.shade900 : Colors.orange.shade900,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Lý do hủy nhiệm vụ (Tùy chọn)',
-                  hintText: 'VD: Xe hỏng giữa đường, không liên lạc được...',
-                ),
-              ),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Xác minh GPS & Hủy cứu hộ')),
             ],
           ),
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('QUAY LẠI', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.read<RescueBloc>().add(
-                    CancelMissionEvent(
-                      widget.mission.id,
-                      cancelLat: currentCancelLocation?.latitude,
-                      cancelLng: currentCancelLocation?.longitude,
-                      fallbackStartLat: startLoc?.latitude,
-                      fallbackStartLng: startLoc?.longitude,
-                      reason: reasonCtrl.text.trim(),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: dialogTheme.colorScheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.65 : 0.8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: dialogTheme.dividerColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ĐỐI CHIẾU VỊ TRÍ TỰ ĐỘNG (ANTI-ABANDON)',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: dialogTheme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        startLoc != null
+                            ? '• Xuất phát: ${startLoc.latitude.toStringAsFixed(5)}, ${startLoc.longitude.toStringAsFixed(5)}'
+                            : '• Xuất phát: Chưa ghi nhận GPS',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        currentCancelLocation != null
+                            ? '• Hiện tại:  ${currentCancelLocation.latitude.toStringAsFixed(5)}, ${currentCancelLocation.longitude.toStringAsFixed(5)}'
+                            : '• Hiện tại:  Không đo được tín hiệu GPS',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        hasValidCoords
+                            ? '• Quãng đường đã di chuyển: ${movedMeters.round()} m (ngưỡng: $thresholdMeters m)'
+                            : '• Quãng đường: Không thể đo do mất tín hiệu GPS',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: isEnRoute
+                              ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
+                              : (isDark ? Colors.green.shade300 : Colors.green.shade700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (isEnRoute ? Colors.red : Colors.orange).withValues(alpha: isDark ? 0.16 : 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: (isEnRoute ? Colors.red : Colors.orange).withValues(alpha: isDark ? 0.45 : 0.35),
                     ),
-                  );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              minimumSize: const Size(0, 42),
-            ),
-            child: Text(
-              isEnRoute ? 'HỦY ($penaltyPoints ĐIỂM)' : 'ĐỒNG Ý HỦY',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  child: Text(
+                    !hasValidCoords
+                        ? 'ℹ️ Hiện không lấy được tín hiệu GPS để đo khoảng cách. Hệ thống sẽ không dùng tọa độ giả và chỉ ghi cảnh cáo (0 điểm) rồi mở lại ca trên Radar.'
+                        : isEnRoute
+                            ? '⚠️ Phát hiện bạn ĐANG ĐI GIỮA ĐƯỜNG (đã di chuyển ${movedMeters.round()} m ≥ ${thresholdMeters}m). Nếu xác nhận hủy, hệ thống sẽ TỰ ĐỘNG TRỪ $penaltyPoints ĐIỂM TÍN NHIỆM và ghi lịch sử chế tài!'
+                            : 'ℹ️ Bạn vẫn ở khu vực xuất phát (${movedMeters.round()} m < ${thresholdMeters}m). Hủy ngay lúc này sẽ ghi cảnh cáo (0 điểm) và mở lại ca trên Radar.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isEnRoute
+                          ? (isDark ? Colors.red.shade200 : Colors.red.shade900)
+                          : (isDark ? Colors.orange.shade200 : Colors.orange.shade900),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Lý do hủy nhiệm vụ (Tùy chọn)',
+                    hintText: 'VD: Xe hỏng giữa đường, không liên lạc được...',
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('QUAY LẠI', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.read<RescueBloc>().add(
+                      CancelMissionEvent(
+                        widget.mission.id,
+                        cancelLat: currentCancelLocation?.latitude,
+                        cancelLng: currentCancelLocation?.longitude,
+                        fallbackStartLat: startLoc?.latitude,
+                        fallbackStartLng: startLoc?.longitude,
+                        reason: reasonCtrl.text.trim(),
+                      ),
+                    );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                minimumSize: const Size(0, 42),
+              ),
+              child: Text(
+                isEnRoute ? 'HỦY ($penaltyPoints ĐIỂM)' : 'ĐỒNG Ý HỦY',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  TrustPolicyConfigModel _currentTrustPolicy(BuildContext context) {
+  TrustPolicyConfigModel _currentTrustPolicy(BuildContext context, {bool listen = false}) {
     try {
-      return context.read<TrustPolicyBloc>().state.config;
+      return listen
+          ? context.watch<TrustPolicyBloc>().state.config
+          : context.read<TrustPolicyBloc>().state.config;
     } catch (_) {
       return const TrustPolicyConfigModel();
     }
@@ -446,13 +578,28 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                       mapController: _mapController,
                       options: MapOptions(
                         initialCenter: _rescuerLocation ?? _animalExactLocation ?? _defaultMapCenter,
-                        initialZoom: 15.0,
+                        initialZoom: 15.5,
+                        backgroundColor: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF1A1E26)
+                            : const Color(0xFFE8EEF3),
                       ),
                       children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.paw_sos.app',
-                        ),
+                        AppMapTileLayer.build(),
+                        if (_animalExactLocation != null)
+                          CircleLayer(
+                            circles: [
+                              CircleMarker(
+                                point: _animalExactLocation!,
+                                radius: _currentTrustPolicy(context, listen: true)
+                                    .completeMissionMaxDistanceMeters
+                                    .toDouble(),
+                                useRadiusInMeter: true,
+                                color: Colors.green.withValues(alpha: 0.18),
+                                borderColor: Colors.green.shade600,
+                                borderStrokeWidth: 2,
+                              ),
+                            ],
+                          ),
                         if (_routePoints.isNotEmpty)
                           PolylineLayer(
                             polylines: [
@@ -496,7 +643,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: Colors.white.withValues(alpha: 0.95),
+                    backgroundColor: Theme.of(context).cardColor.withValues(alpha: 0.95),
                     child: _isCheckingCancelGps
                         ? const Padding(
                             padding: EdgeInsets.all(10),
@@ -512,7 +659,11 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.green.shade400)),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.green.shade400),
+                      ),
                       child: Row(
                         children: [
                           const Icon(Icons.directions_run, color: Colors.green), const SizedBox(width: 8),
@@ -521,7 +672,15 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text('ĐANG TRONG NHIỆM VỤ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 12)),
-                                if (!_isLoading) Text('Cách đích $_distanceStr • $_durationStr', style: const TextStyle(fontSize: 10, color: Colors.black54), overflow: TextOverflow.ellipsis),
+                                if (!_isLoading)
+                                  Text(
+                                    'Cách đích $_distanceStr • $_durationStr',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                               ],
                             ),
                           ),
@@ -531,7 +690,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                   ),
                   const SizedBox(width: 10),
                   CircleAvatar(
-                    backgroundColor: Colors.white.withValues(alpha: 0.95),
+                    backgroundColor: Theme.of(context).cardColor.withValues(alpha: 0.95),
                     child: IconButton(
                       tooltip: 'Khiếu nại sai GPS / Báo giả',
                       icon: const Icon(Icons.flag_rounded, color: Colors.deepOrange),
@@ -602,7 +761,13 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                                 children: [
                                   Text(
                                     'Người báo cáo',
-                                    style: TextStyle(fontSize: 11, color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Theme.of(context).brightness == Brightness.dark
+                                          ? Colors.lightBlue.shade300
+                                          : Colors.blue.shade700,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                   Text(
                                     _reporterName,
@@ -656,16 +821,57 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => RescueConfirmationScreen(mission: widget.mission)),
+                            child: Builder(
+                              builder: (ctx) {
+                                final maxArrival = _currentTrustPolicy(ctx, listen: true)
+                                    .completeMissionMaxDistanceMeters;
+                                final directDist = _directDistanceMeters;
+                                final isWithinRange =
+                                    directDist != null && directDist <= maxArrival;
+                                final buttonLabel = _isCheckingArrivalGps
+                                    ? 'Đang đo GPS...'
+                                    : isWithinRange
+                                        ? 'Đã tới nơi (${directDist.round()} m)'
+                                        : directDist != null
+                                            ? 'Cách ${_formatMeters(directDist)} (≤ ${maxArrival}m)'
+                                            : 'Đo GPS tới nơi';
+                                return ElevatedButton.icon(
+                                  onPressed: _isCheckingArrivalGps
+                                      ? null
+                                      : () => _handleArrivedTap(ctx),
+                                  icon: _isCheckingArrivalGps
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : Icon(
+                                          isWithinRange
+                                              ? Icons.camera_alt
+                                              : Icons.my_location,
+                                          size: 18,
+                                        ),
+                                  label: Text(
+                                    buttonLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: isWithinRange
+                                        ? Colors.green.shade600
+                                        : Colors.orange.shade700,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                      horizontal: 10,
+                                    ),
+                                  ),
                                 );
-                              }, 
-                              icon: const Icon(Icons.camera_alt), label: const Text('Đã tới nơi'),
-                              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade600, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16)),
-                            )
+                              },
+                            ),
                           ),
                         ],
                       )

@@ -391,7 +391,7 @@ class _AdminRegisterScreenState extends State<AdminRegisterScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tài khoản Admin không thể tự tạo tự do — bắt buộc xác thực Mã mời từ bảng admin_invite_codes trên Supabase.',
+                            'Tài khoản Admin không thể tự tạo tự do — bắt buộc xác thực Mã mời hợp lệ từ hệ thống quản trị.',
                             style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                           ),
                           const SizedBox(height: 18),

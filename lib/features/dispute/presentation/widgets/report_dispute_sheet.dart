@@ -23,7 +23,7 @@ Future<bool> showReportDisputeSheet(
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).cardColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -145,6 +145,8 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 20),
@@ -158,7 +160,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: theme.dividerColor,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -169,7 +171,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: Colors.red.withValues(alpha: isDark ? 0.2 : 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.flag_rounded, color: Colors.red),
@@ -186,7 +188,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
                       Text(
                         'Ca: ${widget.reportTitle} (#${widget.reportId.length >= 8 ? widget.reportId.substring(0, 8) : widget.reportId})'
                         '${widget.accusedLabel != null ? ' • Đối tượng: ${widget.accusedLabel}' : ''}',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -286,18 +288,18 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.amber.shade50,
+                color: Colors.amber.withValues(alpha: isDark ? 0.14 : 0.12),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.amber.shade200),
+                border: Border.all(color: Colors.amber.withValues(alpha: isDark ? 0.4 : 0.45)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.security, size: 18, color: Colors.deepOrange),
-                  SizedBox(width: 8),
+                  const Icon(Icons.security, size: 18, color: Colors.deepOrange),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Khiếu nại sẽ chuyển về Admin Portal để xác minh két sắt GPS, lịch sử chat và áp dụng chế tài nếu vi phạm.',
-                      style: TextStyle(fontSize: 11, color: Colors.black87),
+                      style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface),
                     ),
                   ),
                 ],

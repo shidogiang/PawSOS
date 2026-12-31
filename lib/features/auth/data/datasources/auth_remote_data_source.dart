@@ -36,7 +36,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       return 'Tài khoản với số điện thoại/email này đã được đăng ký!';
     }
     if (lower.contains('email not confirmed')) {
-      return 'Tài khoản chưa được kích hoạt email. Hãy tắt "Confirm email" trong Supabase Authentication → Providers → Email.';
+      return 'Tài khoản chưa được kích hoạt email. Vui lòng kiểm tra hộp thư xác nhận hoặc liên hệ Quản trị viên.';
     }
     if (lower.contains('password should be at least')) {
       return 'Mật khẩu quá ngắn, vui lòng nhập tối thiểu 6 ký tự.';
@@ -94,7 +94,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await Future.delayed(const Duration(milliseconds: 350));
     }
     throw Exception(
-      'Không tìm thấy hồ sơ người dùng trong public.users. Vui lòng kiểm tra trigger handle_new_user() trên Supabase.',
+      'Không tìm thấy hồ sơ người dùng trên hệ thống. Vui lòng thử đăng nhập lại hoặc liên hệ Quản trị viên.',
     );
   }
 
@@ -122,7 +122,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       if (res.session == null) {
         throw Exception(
-          'Tài khoản đã được tạo nhưng Supabase đang bật "Confirm email". Hãy tắt Confirm email trong Supabase Auth để đăng nhập bằng SĐT ngay lập tức.',
+          'Tài khoản đã được tạo nhưng chưa được kích hoạt tự động. Vui lòng kiểm tra email xác nhận hoặc liên hệ Quản trị viên.',
         );
       }
 
@@ -258,7 +258,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       if (res.session == null) {
         throw Exception(
-          'Tài khoản đã tạo nhưng chưa có phiên đăng nhập (Supabase đang bật Confirm email). Hãy tắt Confirm email rồi thử lại.',
+          'Tài khoản đã tạo nhưng chưa thể đăng nhập tự động. Vui lòng kiểm tra cấu hình kích hoạt tài khoản trên máy chủ.',
         );
       }
 
@@ -279,7 +279,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } on PostgrestException catch (e) {
       if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
         throw Exception(
-          'Chưa tìm thấy hàm verify_admin_invite_code / claim_admin_role_with_invite. Hãy chạy file SQL supabase/paws_sos_complete_update.sql trên Supabase SQL Editor trước!',
+          'Hệ thống máy chủ chưa khởi tạo chức năng xác thực mã mời Quản trị viên. Vui lòng liên hệ kỹ thuật.',
         );
       }
       throw Exception(_mapAuthError(e));

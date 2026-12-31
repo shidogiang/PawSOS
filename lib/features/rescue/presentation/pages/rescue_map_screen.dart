@@ -8,7 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'active_rescue_screen.dart';
 import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
+import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/pages/settings_screen.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
@@ -42,11 +45,26 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
   static const LatLng _defaultMapCenter = LatLng(10.762622, 106.660172);
   LatLng? _myLocation;
   bool _isLocating = true;
+  bool _isMapReady = false;
+  LatLng? _pendingCameraTarget;
+  double _pendingCameraZoom = 14.0;
+
+  void _safeMoveCamera(LatLng target, double zoom) {
+    if (_isMapReady) {
+      _mapController.move(target, zoom);
+    } else {
+      _pendingCameraTarget = target;
+      _pendingCameraZoom = zoom;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     context.read<RescueBloc>().add(LoadRadarReports());
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
     _fetchMyLocation(); // Gọi hàm lấy GPS
 
     if (widget.initialReport != null) {
@@ -57,6 +75,14 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
     }
   }
 
+  TrustPolicyConfigModel _currentPolicy(BuildContext context) {
+    try {
+      return context.watch<TrustPolicyBloc>().state.config;
+    } catch (_) {
+      return const TrustPolicyConfigModel();
+    }
+  }
+
   void _openDetail(AnimalReportModel report) {
     setState(() {
       _selectedReport = report;
@@ -64,7 +90,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
     });
     
     if (report.noiseLat != null && report.noiseLng != null) {
-      _mapController.move(LatLng(report.noiseLat! - 0.005, report.noiseLng!), 14.5);
+      _safeMoveCamera(LatLng(report.noiseLat! - 0.005, report.noiseLng!), 14.5);
     }
   }
 
@@ -88,7 +114,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
             _isLocating = false;
           });
           if (_selectedReport == null) {
-            _mapController.move(quickLatLng, 14.0);
+            _safeMoveCamera(quickLatLng, 14.0);
           }
         },
       );
@@ -101,7 +127,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
           _isLocating = false;
         });
         if (_selectedReport == null) {
-          _mapController.move(liveLatLng, 14.0);
+          _safeMoveCamera(liveLatLng, 14.0);
         }
       } else {
         setState(() => _isLocating = false);
@@ -290,35 +316,50 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
         final isLoadingRadar = state.isLoadingRadar;
 
         return Scaffold(
-          backgroundColor: Colors.grey.shade900,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: Stack(
             children: [
               Positioned.fill(
                 child: FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
-                    initialCenter: _myLocation ?? _defaultMapCenter, 
-                    initialZoom: 13.0,
+                    initialCenter: _myLocation ?? _defaultMapCenter,
+                    initialZoom: 14.0,
+                    backgroundColor: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF1A1E26)
+                        : const Color(0xFFE8EEF3),
+                    onMapReady: () {
+                      _isMapReady = true;
+                      if (_pendingCameraTarget != null) {
+                        _mapController.move(_pendingCameraTarget!, _pendingCameraZoom);
+                        _pendingCameraTarget = null;
+                      }
+                    },
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.paw_sos.app',
-                    ),
+                    AppMapTileLayer.build(),
                     CircleLayer(
                       circles: _buildRadarCircles(nearbyReports),
                     ),
                     MarkerLayer(
                       markers: [
+                        ..._buildReportMarkers(nearbyReports),
                         if (!_isLocating && _myLocation != null)
                           Marker(
                             point: _myLocation!,
-                            width: 50, height: 50,
+                            width: 44,
+                            height: 44,
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.3), shape: BoxShape.circle),
-                              child: const Center(child: Icon(Icons.my_location, color: Colors.blue, size: 24)),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.22),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2.5),
+                              ),
+                              child: const Center(
+                                child: Icon(Icons.my_location, color: Colors.blue, size: 22),
+                              ),
                             ),
-                          )
+                          ),
                       ],
                     ),
                   ],
@@ -350,15 +391,25 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
 
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)]),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)],
+                      ),
                       child: Row(
                         children: [
-                          if (isLoadingRadar) 
-                             const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          if (isLoadingRadar)
+                            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           else
-                             const Icon(Icons.radar, color: Colors.blue, size: 16), 
+                            const Icon(Icons.radar, color: Color(0xFFF43F5E), size: 16),
                           const SizedBox(width: 8),
-                          const Text('Radar Paws SOS', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            'Radar Paws SOS',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -446,7 +497,8 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                 Positioned(
                   bottom: 24, right: 16,
                   child: FloatingActionButton(
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).cardColor,
+                    foregroundColor: const Color(0xFFF43F5E),
                     onPressed: () => setState(() => _showRadarPanel = !_showRadarPanel),
                     child: Icon(_showRadarPanel ? Icons.map : Icons.format_list_bulleted, color: const Color(0xFFF43F5E)),
                   ),
@@ -459,23 +511,60 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
   }
 
   List<CircleMarker> _buildRadarCircles(List<AnimalReportModel> nearbyReports) {
-    List<CircleMarker> circles = [];
-    if (_selectedReport != null && _selectedReport!.noiseLat != null) {
+    final circles = <CircleMarker>[];
+    if (_selectedReport != null && _selectedReport!.noiseLat != null && _selectedReport!.noiseLng != null) {
       circles.add(CircleMarker(
         point: LatLng(_selectedReport!.noiseLat!, _selectedReport!.noiseLng!),
-        color: Colors.red.withValues(alpha: 0.3), borderColor: Colors.red, borderStrokeWidth: 2, useRadiusInMeter: true, radius: 500, 
+        color: const Color(0xFFF43F5E).withValues(alpha: 0.24),
+        borderColor: const Color(0xFFF43F5E),
+        borderStrokeWidth: 2,
+        useRadiusInMeter: true,
+        radius: 500,
       ));
     } else {
-      for (var report in nearbyReports) {
-        if (report.noiseLat != null) {
+      for (final report in nearbyReports) {
+        if (report.noiseLat != null && report.noiseLng != null) {
           circles.add(CircleMarker(
             point: LatLng(report.noiseLat!, report.noiseLng!),
-            color: Colors.blue.withValues(alpha: 0.15), borderColor: Colors.blue, borderStrokeWidth: 1, useRadiusInMeter: true, radius: 500,
+            color: const Color(0xFFF43F5E).withValues(alpha: 0.14),
+            borderColor: const Color(0xFFF43F5E).withValues(alpha: 0.75),
+            borderStrokeWidth: 1.5,
+            useRadiusInMeter: true,
+            radius: 500,
           ));
         }
       }
     }
     return circles;
+  }
+
+  List<Marker> _buildReportMarkers(List<AnimalReportModel> nearbyReports) {
+    final targets = _selectedReport != null ? [_selectedReport!] : nearbyReports;
+    final markers = <Marker>[];
+    for (final report in targets) {
+      if (report.noiseLat == null || report.noiseLng == null) continue;
+      final isSelected = _selectedReport?.id == report.id;
+      markers.add(
+        Marker(
+          point: LatLng(report.noiseLat!, report.noiseLng!),
+          width: isSelected ? 46 : 38,
+          height: isSelected ? 46 : 38,
+          child: GestureDetector(
+            onTap: () => _openDetail(report),
+            child: Container(
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFFE11D48) : const Color(0xFFF43F5E),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+              ),
+              child: const Icon(Icons.pets, color: Colors.white, size: 18),
+            ),
+          ),
+        ),
+      );
+    }
+    return markers;
   }
 
   Widget _buildRadarPanel(List<AnimalReportModel> reports, bool isLoading) {
@@ -601,16 +690,36 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
     
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final isMyOwnReport = _selectedReport!.reporterId == currentUserId;
+    final cfg = _currentPolicy(context);
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       height: MediaQuery.of(context).size.height * 0.65,
-      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24)), boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 30, offset: Offset(0, -10))]),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 30, offset: Offset(0, -10))],
+      ),
       child: Column(
         children: [
           Row(
             children: [
               IconButton(icon: const Icon(Icons.close), onPressed: _closeDetail),
-              const Expanded(child: Center(child: SizedBox(width: 40, height: 5, child: DecoratedBox(decoration: BoxDecoration(color: Colors.grey))))),
+              Expanded(
+                child: Center(
+                  child: SizedBox(
+                    width: 40,
+                    height: 5,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.dividerColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(width: 48), 
             ],
           ),
@@ -620,7 +729,22 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.red.shade50, border: Border.all(color: Colors.red.shade200), borderRadius: BorderRadius.circular(6)), child: Text('KHẨN CẤP (${_selectedReport!.status})', style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.bold))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: isDark ? 0.18 : 0.1),
+                      border: Border.all(color: Colors.red.withValues(alpha: isDark ? 0.45 : 0.3)),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'KHẨN CẤP (${_selectedReport!.status})',
+                      style: TextStyle(
+                        color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text(_selectedReport!.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
@@ -636,13 +760,54 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.orange.shade50, border: Border.all(color: Colors.orange.shade100), borderRadius: BorderRadius.circular(12)),
-                    child: RichText(text: TextSpan(style: const TextStyle(color: Colors.black87, fontSize: 14, height: 1.5), children: [TextSpan(text: 'Mô tả từ Reporter: ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange.shade900)), TextSpan(text: _selectedReport!.description.isEmpty ? "Không có" : _selectedReport!.description)])),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: isDark ? 0.14 : 0.09),
+                      border: Border.all(color: Colors.orange.withValues(alpha: isDark ? 0.35 : 0.25)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: RichText(
+                      text: TextSpan(
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface,
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'Mô tả từ Reporter: ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.orange.shade300 : Colors.orange.shade900,
+                            ),
+                          ),
+                          TextSpan(
+                            text: _selectedReport!.description.isEmpty ? "Không có" : _selectedReport!.description,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   Container(
-                    padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
-                    child: Row(children: [Icon(Icons.info_outline, color: Colors.blue.shade400), const SizedBox(width: 12), const Expanded(child: Text('Nhấn Tiếp nhận để ghi nhận GPS xuất phát & mở khóa tọa độ thật. Nếu hủy cứu hộ khi đang di chuyển giữa đường (≥ 50m), hệ thống sẽ tự động trừ -15 điểm tín nhiệm.', style: TextStyle(fontSize: 12, color: Colors.black54)))]),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.55 : 0.7),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.dividerColor.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, color: isDark ? Colors.lightBlue.shade300 : Colors.blue.shade500),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Nhấn Tiếp nhận để ghi nhận GPS xuất phát & mở khóa tọa độ thật. Khi xác nhận hoàn tất cứu hộ, bạn cần có mặt trong bán kính ≤ ${cfg.completeMissionMaxDistanceMeters}m quanh hiện trường. Nếu hủy cứu hộ khi đang di chuyển giữa đường (≥ ${cfg.cancelEnRouteThresholdMeters}m), hệ thống sẽ tự động trừ ${cfg.cancelEnRoutePenaltyPoints} điểm tín nhiệm.',
+                            style: TextStyle(fontSize: 12, height: 1.4, color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -650,7 +815,10 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                     child: ElevatedButton.icon(
                       onPressed: isMyOwnReport ? null : (isClaiming ? null : _handleClaimRescue),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isMyOwnReport ? Colors.grey.shade400 : Colors.red.shade500, 
+                        backgroundColor: isMyOwnReport
+                            ? (isDark ? Colors.white12 : Colors.grey.shade400)
+                            : Colors.red.shade500,
+                        disabledBackgroundColor: isDark ? Colors.white12 : Colors.grey.shade400,
                         padding: const EdgeInsets.symmetric(vertical: 16), 
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
                       ),
@@ -660,7 +828,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                       label: Text(
                         isMyOwnReport 
                             ? 'BẠN KHÔNG THỂ TỰ NHẬN CA CỦA MÌNH' 
-                            : (isClaiming ? 'Đang gọi Supabase...' : 'TÔI SẼ ĐI CỨU BÉ NÀY!'), 
+                            : (isClaiming ? 'Đang gửi yêu cầu...' : 'TÔI SẼ ĐI CỨU BÉ NÀY!'), 
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)
                       ),
                     ),
@@ -686,7 +854,7 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                           style: TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: Colors.deepOrange.shade200),
+                          side: BorderSide(color: Colors.deepOrange.withValues(alpha: isDark ? 0.5 : 0.35)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),

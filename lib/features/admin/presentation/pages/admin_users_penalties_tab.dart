@@ -7,6 +7,7 @@ import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
 import '../bloc/admin_state.dart';
+import '../widgets/admin_filter_chip.dart';
 
 void showAdminImagePreviewDialog(BuildContext context, String imageUrl, String title) {
   showDialog(
@@ -458,7 +459,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
         return Column(
           children: [
             Container(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
                 children: [
@@ -542,8 +543,8 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
 
   Widget _buildRoleChip(BuildContext context, AdminState state, String value, String label) {
     final isSelected = state.userRoleFilter == value;
-    return ChoiceChip(
-      label: Text(label, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : Colors.black87)),
+    return AdminFilterChip(
+      label: label,
       selected: isSelected,
       selectedColor: const Color(0xFFF43F5E),
       onSelected: (_) {
@@ -554,8 +555,8 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
 
   Widget _buildStatusChip(BuildContext context, AdminState state, String value, String label) {
     final isSelected = state.userStatusFilter == value;
-    return ChoiceChip(
-      label: Text(label, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : Colors.black87)),
+    return AdminFilterChip(
+      label: label,
       selected: isSelected,
       selectedColor: Colors.indigo,
       onSelected: (_) {
@@ -565,22 +566,24 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   }
 
   Widget _buildUserCard(BuildContext context, UserModel user) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     Color statusColor = Colors.green;
     if (user.accountStatus == 'suspended') statusColor = Colors.orange;
     if (user.accountStatus == 'banned') statusColor = Colors.red;
 
     Color roleColor = Colors.blueGrey;
-    if (user.role == 'rescuer') roleColor = Colors.blue.shade700;
-    if (user.role == 'admin') roleColor = Colors.deepPurple;
+    if (user.role == 'rescuer') roleColor = Colors.blue.shade600;
+    if (user.role == 'admin') roleColor = Colors.deepPurple.shade300;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
+        border: Border.all(color: isDark ? Colors.white12 : Colors.grey.shade200),
+        boxShadow: isDark ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -620,7 +623,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                     const SizedBox(height: 2),
                     Text(
                       '${user.phoneNumber} • KYC: ${user.kycStatus.toUpperCase()}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -658,13 +661,16 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Text('Điểm tín nhiệm: ', style: TextStyle(fontSize: 12, color: Colors.black54)),
+              Text(
+                'Điểm tín nhiệm: ',
+                style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
+              ),
               Text(
                 '${user.trustScore} / 200',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: user.trustScore >= 50 ? Colors.green.shade700 : Colors.red.shade700,
+                  color: user.trustScore >= 50 ? Colors.green.shade500 : Colors.red.shade400,
                 ),
               ),
               const SizedBox(width: 12),
@@ -674,7 +680,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   child: LinearProgressIndicator(
                     value: (user.trustScore / 200).clamp(0.0, 1.0),
                     minHeight: 6,
-                    backgroundColor: Colors.grey.shade200,
+                    backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
                     color: user.trustScore >= 50 ? Colors.green : Colors.red,
                   ),
                 ),

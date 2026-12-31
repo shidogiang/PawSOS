@@ -277,10 +277,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               prefix: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 margin: const EdgeInsets.only(right: 8),
-                                decoration: BoxDecoration(border: Border(right: BorderSide(color: Colors.grey.shade300))),
-                                child: const Column(
+                                decoration: BoxDecoration(border: Border(right: BorderSide(color: theme.dividerColor))),
+                                child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [Text('+84', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))],
+                                  children: [Text('+84', style: TextStyle(fontWeight: FontWeight.bold, color: theme.colorScheme.onSurfaceVariant))],
                                 ),
                               ),
                             ).copyWith(counterText: ''),
@@ -407,7 +407,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               onPressed: _isFormValid ? _handleSubmit : null,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.red.shade500,
-                                disabledBackgroundColor: Colors.grey.shade300,
+                                disabledBackgroundColor: theme.brightness == Brightness.dark
+                                    ? Colors.white12
+                                    : Colors.grey.shade300,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 elevation: _isFormValid ? 4 : 0,
                               ),
@@ -445,7 +447,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       children: [
                         CircularProgressIndicator(color: Colors.red.shade500, strokeWidth: 4),
                         const SizedBox(height: 20),
-                        const Text('Đang tạo tài khoản & đồng bộ Supabase...', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                        const Text('Đang tạo tài khoản...', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 4),
                         const Text('Vui lòng đợi trong giây lát', style: TextStyle(fontSize: 14, color: Colors.grey)),
                       ],

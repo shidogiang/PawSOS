@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/pages/activity_history_screen.dart';
+import 'package:paw_sos/features/message/presentation/pages/chat_screen.dart';
 import 'package:paw_sos/features/notification/data/models/notification_model.dart';
 import 'package:paw_sos/features/profile/presentation/pages/trust_score_history_screen.dart';
 import 'package:paw_sos/screen/start/profile/kyc_screen.dart';
@@ -36,7 +37,18 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
 
     final upperType = notif.type.toUpperCase();
-    if (upperType == 'KYC') {
+    if (upperType == 'CHAT' && notif.reportId != null && notif.reportId!.isNotEmpty) {
+      final senderLabel = notif.title.replaceFirst('Tin nhắn mới từ ', '').trim();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            reporterName: senderLabel.isEmpty ? 'Trao đổi cứu hộ' : senderLabel,
+            reportId: notif.reportId!,
+          ),
+        ),
+      );
+    } else if (upperType == 'KYC') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const KycScreen()));
     } else if (upperType == 'PENALTY') {
       Navigator.push(
@@ -53,6 +65,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   (IconData, Color) _iconForType(String type) {
     switch (type.toUpperCase()) {
+      case 'CHAT':
+        return (Icons.chat_bubble_rounded, Colors.blue);
       case 'RESCUE':
         return (Icons.local_hospital, Colors.red);
       case 'PENALTY':

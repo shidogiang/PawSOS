@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paw_sos/core/notifications/device_notification_service.dart';
 import 'package:paw_sos/core/utils/bloc_transformers.dart';
 import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
@@ -355,6 +356,44 @@ void main() {
         await roomACtrl.close();
         await roomBCtrl.close();
         await roomUnauthorizedCtrl.close();
+
+        // Kiểm chứng định dạng xem trước & quy tắc ẩn thông báo đẩy trên thiết bị khi nhắn tin
+        expect(
+          DeviceNotificationService.formatMessagePreview('[IMG]https://example.com/pet.jpg'),
+          equals('📷 Đã gửi một hình ảnh'),
+        );
+        expect(
+          DeviceNotificationService.formatMessagePreview('[LOC]10.7769,106.7009'),
+          equals('📍 Đã chia sẻ vị trí GPS'),
+        );
+        expect(
+          DeviceNotificationService.formatMessagePreview('Bé đang nằm dưới gốc cây'),
+          equals('Bé đang nằm dưới gốc cây'),
+        );
+        expect(
+          DeviceNotificationService.shouldSuppressForActiveChat(
+            reportId: 'room-A',
+            activeChatReportId: 'room-A',
+            isAppInForeground: true,
+          ),
+          isTrue,
+        );
+        expect(
+          DeviceNotificationService.shouldSuppressForActiveChat(
+            reportId: 'room-A',
+            activeChatReportId: 'room-A',
+            isAppInForeground: false,
+          ),
+          isFalse,
+        );
+        expect(
+          DeviceNotificationService.shouldSuppressForActiveChat(
+            reportId: 'room-B',
+            activeChatReportId: 'room-A',
+            isAppInForeground: true,
+          ),
+          isFalse,
+        );
       },
     );
 

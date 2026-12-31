@@ -102,8 +102,10 @@ class _FakeRescueRepo implements RescueRepository {
     String reportId,
     dynamic photoFile,
     String resultStatus,
-    String note,
-  ) async {
+    String note, {
+    double? rescuerLat,
+    double? rescuerLng,
+  }) async {
     lastCompletedStatus = resultStatus;
     lastCompletedNote = note;
     return completeResult;

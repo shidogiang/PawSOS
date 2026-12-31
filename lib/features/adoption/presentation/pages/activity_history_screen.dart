@@ -10,8 +10,10 @@ import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart'
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_state.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
+import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_bloc.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_event.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_state.dart';
@@ -31,6 +33,9 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
     super.initState();
     context.read<AdoptionBloc>().add(LoadMyTrackings());
     context.read<MyReportBloc>().add(StartListeningMyReports());
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
   }
 
   @override
@@ -60,18 +65,18 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                       child: Row(
                         children: [
                           _buildStatCard(
+                            context,
                             icon: Icons.volunteer_activism,
-                            iconColor: Colors.green.shade600,
-                            bgColor: Colors.green.shade50,
+                            iconColor: Colors.green,
                             label: 'Đã cứu',
                             value: state.rescuedCount.toString(),
                             unit: 'bé',
                           ),
                           const SizedBox(width: 12),
                           _buildStatCard(
+                            context,
                             icon: Icons.campaign,
-                            iconColor: Colors.blue.shade600,
-                            bgColor: Colors.blue.shade50,
+                            iconColor: Colors.blue,
                             label: 'Báo cáo',
                             value: state.reportedCount.toString(),
                             unit: 'ca',
@@ -106,21 +111,23 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
     );
   }
 
-  Widget _buildStatCard({
+  Widget _buildStatCard(
+    BuildContext context, {
     required IconData icon,
     required Color iconColor,
-    required Color bgColor,
     required String label,
     required String value,
     required String unit,
   }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: bgColor,
+          color: iconColor.withValues(alpha: isDark ? 0.16 : 0.09),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: iconColor.withValues(alpha: 0.2)),
+          border: Border.all(color: iconColor.withValues(alpha: isDark ? 0.35 : 0.22)),
         ),
         child: Row(
           children: [
@@ -134,13 +141,20 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, height: 1.1)),
                     const SizedBox(width: 2),
-                    Text(unit, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    Text(unit, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
                   ],
                 ),
               ],
@@ -516,8 +530,10 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
                                 icon: const Icon(Icons.edit, size: 16),
                                 label: const Text('Sửa'),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.blue.shade700,
-                                  side: BorderSide(color: Colors.blue.shade200),
+                                  foregroundColor: Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.lightBlue.shade300
+                                      : Colors.blue.shade700,
+                                  side: BorderSide(color: Colors.blue.withValues(alpha: 0.45)),
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                 ),
                               ),
@@ -609,19 +625,27 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
   }
 
   Widget _buildEmptyState(IconData icon, String title, String subtitle) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 60.0),
       child: Center(
         child: Column(
           children: [
-            Icon(icon, size: 64, color: Colors.grey.shade300),
+            Icon(icon, size: 64, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35)),
             const SizedBox(height: 16),
-            Text(title, style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: TextStyle(
+                color: theme.colorScheme.onSurface,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
             ),
           ],
         ),
@@ -695,8 +719,20 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
     }
   }
 
+  TrustPolicyConfigModel _currentPolicy(BuildContext context) {
+    try {
+      return context.watch<TrustPolicyBloc>().state.config;
+    } catch (_) {
+      return const TrustPolicyConfigModel();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final policy = _currentPolicy(context);
+    final overduePenalty = policy.adoptionOverduePenaltyPoints;
     final model = widget.model;
     final offset = widget.serverTimeOffset;
     final int currentWeek = model.currentWeekWithOffset(offset);
@@ -710,39 +746,39 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
     final String countdown = AdoptionTrackingModel.formatCountdown(duration);
 
     Color accentColor = Colors.purple;
-    Color badgeBg = Colors.purple.shade50;
-    Color badgeFg = Colors.purple.shade700;
+    Color badgeBg = Colors.purple.withValues(alpha: isDark ? 0.2 : 0.1);
+    Color badgeFg = isDark ? Colors.purple.shade200 : Colors.purple.shade700;
     IconData badgeIcon = Icons.home;
     String badgeLabel = 'ĐANG THEO DÕI';
 
     if (isCompleted) {
       accentColor = Colors.green;
-      badgeBg = Colors.green.shade50;
-      badgeFg = Colors.green.shade700;
+      badgeBg = Colors.green.withValues(alpha: isDark ? 0.2 : 0.1);
+      badgeFg = isDark ? Colors.green.shade300 : Colors.green.shade700;
       badgeIcon = Icons.verified;
       badgeLabel = model.verifiedByAdmin ? 'ĐÃ HẬU KIỂM ADMIN ✅' : 'CHÍNH THỨC SỞ HỮU (4/4)';
     } else if (isExpired) {
       accentColor = Colors.red;
-      badgeBg = Colors.red.shade50;
-      badgeFg = Colors.red.shade700;
+      badgeBg = Colors.red.withValues(alpha: isDark ? 0.2 : 0.1);
+      badgeFg = isDark ? Colors.red.shade300 : Colors.red.shade700;
       badgeIcon = Icons.error_outline;
       badgeLabel = 'HẾT HẠN / KHÔNG ĐẠT';
     } else if (isOverdue) {
       accentColor = Colors.deepOrange;
-      badgeBg = Colors.deepOrange.shade50;
-      badgeFg = Colors.deepOrange.shade800;
+      badgeBg = Colors.deepOrange.withValues(alpha: isDark ? 0.2 : 0.1);
+      badgeFg = isDark ? Colors.deepOrange.shade200 : Colors.deepOrange.shade800;
       badgeIcon = Icons.warning_amber_rounded;
-      badgeLabel = 'TRỄ HẠN (-10Đ/TUẦN)';
+      badgeLabel = 'TRỄ HẠN ($overduePenaltyĐ/TUẦN)';
     }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border(left: BorderSide(color: accentColor, width: 4)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05), blurRadius: 10)],
       ),
       child: Column(
         children: [
@@ -777,7 +813,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
                   model.petImageUrl ??
                       'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?q=80&w=200&auto=format&fit=crop',
                 ),
-                backgroundColor: Colors.grey.shade200,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -787,7 +823,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
                     Text(model.petName ?? 'Thú cưng', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     Text(
                       'Ngày bắt đầu: ${model.createdAt.toLocal().day}/${model.createdAt.toLocal().month}/${model.createdAt.toLocal().year}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -836,14 +872,14 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.shade200),
+                border: Border.all(color: Colors.red.withValues(alpha: isDark ? 0.45 : 0.25)),
               ),
               child: Text(
-                '⚠️ Đã bỏ lỡ Tuần ${missedWeeks.join(', ')} (tự động phạt -10 điểm/tuần). '
+                '⚠️ Đã bỏ lỡ Tuần ${missedWeeks.join(', ')} (tự động phạt $overduePenalty điểm/tuần). '
                 'Không thể đạt "Chính thức sở hữu" tự động nếu thiếu tuần — hồ sơ cần Admin hậu kiểm.',
-                style: TextStyle(fontSize: 11, color: Colors.red.shade800),
+                style: TextStyle(fontSize: 11, color: isDark ? Colors.red.shade200 : Colors.red.shade800),
               ),
             ),
           ],
@@ -863,7 +899,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
                                 : 'Mở khóa Tuần ${currentWeek + 1} sau: $countdown'),
                       ),
                       style: OutlinedButton.styleFrom(
-                        disabledForegroundColor: Colors.grey.shade700,
+                        disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     )
@@ -899,7 +935,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
                   style: TextStyle(color: Colors.red, fontSize: 12),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.red.shade200),
+                  side: BorderSide(color: Colors.red.withValues(alpha: 0.4)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -916,7 +952,9 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
     required String label,
     bool isPulsing = false,
   }) {
-    Color dotColor = Colors.grey.shade300;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    Color dotColor = isDark ? Colors.white24 : Colors.grey.shade300;
     if (isCompleted) {
       dotColor = Colors.green;
     } else if (isMissed) {
@@ -931,7 +969,9 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
       decoration: BoxDecoration(
         color: dotColor,
         shape: BoxShape.circle,
-        border: isPulsing ? Border.all(color: Colors.purple.shade100, width: 4) : null,
+        border: isPulsing
+            ? Border.all(color: Colors.purple.withValues(alpha: isDark ? 0.45 : 0.25), width: 4)
+            : null,
       ),
       child: Center(
         child: isCompleted
@@ -942,7 +982,7 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
                     label,
                     style: TextStyle(
                       fontSize: 10,
-                      color: isActive ? Colors.white : Colors.grey.shade600,
+                      color: isActive ? Colors.white : theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -951,8 +991,14 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
   }
 
   Widget _buildProgressLine({required bool isActive}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
-      child: Container(height: 2, color: isActive ? Colors.purple.shade500 : Colors.grey.shade300),
+      child: Container(
+        height: 2,
+        color: isActive
+            ? Colors.purple.shade500
+            : (isDark ? Colors.white12 : Colors.grey.shade300),
+      ),
     );
   }
 }

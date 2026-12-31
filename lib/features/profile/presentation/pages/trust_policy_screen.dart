@@ -97,6 +97,16 @@ class _TrustPolicyScreenState extends State<TrustPolicyScreen> {
                     ),
                     const _RowDivider(),
                     _PolicyRow(
+                      icon: Icons.my_location_rounded,
+                      iconColor: Colors.indigo,
+                      badgeText: '≤ ${cfg.completeMissionMaxDistanceMeters} m',
+                      badgeColor: Colors.indigo,
+                      title: 'Yêu cầu có mặt tại hiện trường để xác nhận cứu hộ',
+                      description:
+                          'Khi bấm xác nhận hoàn tất ca cứu hộ, hệ thống bắt buộc kiểm tra GPS thực tế của Hiệp sĩ phải nằm trong bán kính ≤ ${cfg.completeMissionMaxDistanceMeters} m tính từ tọa độ hiện trường để chống xác nhận khống từ xa.',
+                    ),
+                    const _RowDivider(),
+                    _PolicyRow(
                       icon: Icons.trending_down_rounded,
                       iconColor: Colors.orange,
                       badgeText: '< ${cfg.minTrustScoreToRescue} điểm',
@@ -121,9 +131,9 @@ class _TrustPolicyScreenState extends State<TrustPolicyScreen> {
 
                 // 2. CƠ CHẾ CỘNG ĐIỂM
                 const _SectionTitle(title: '2. CÁC TRƯỜNG HỢP ĐƯỢC CỘNG ĐIỂM'),
-                const _PolicyCard(
+                _PolicyCard(
                   children: [
-                    _PolicyRow(
+                    const _PolicyRow(
                       icon: Icons.verified_user_outlined,
                       iconColor: Colors.teal,
                       badgeText: 'Mốc 100đ',
@@ -132,7 +142,7 @@ class _TrustPolicyScreenState extends State<TrustPolicyScreen> {
                       description:
                           'Sau khi Quản trị viên duyệt hồ sơ KYC hợp lệ, tài khoản được nâng lên Bậc Hiệp Sĩ và nâng điểm uy tín lên tối thiểu 100 điểm.',
                     ),
-                    _RowDivider(),
+                    const _RowDivider(),
                     _PolicyRow(
                       icon: Icons.volunteer_activism_outlined,
                       iconColor: Colors.green,
@@ -140,10 +150,10 @@ class _TrustPolicyScreenState extends State<TrustPolicyScreen> {
                       badgeColor: Colors.green,
                       title: 'Hoàn thành ca cứu hộ thành công',
                       description:
-                          'Mỗi ca cứu hộ xác nhận kết quả "Thành công" kèm ảnh minh chứng tại hiện trường được cộng +10 điểm (tối đa 200 điểm) và mở hồ sơ hậu kiểm nhận nuôi 4 tuần.',
+                          'Mỗi ca cứu hộ xác nhận kết quả "Thành công" khi đứng trong bán kính ≤ ${cfg.completeMissionMaxDistanceMeters} m kèm ảnh minh chứng tại hiện trường được cộng +10 điểm (tối đa 200 điểm) và mở hồ sơ hậu kiểm nhận nuôi 4 tuần.',
                     ),
-                    _RowDivider(),
-                    _PolicyRow(
+                    const _RowDivider(),
+                    const _PolicyRow(
                       icon: Icons.emoji_events_outlined,
                       iconColor: Colors.amber,
                       badgeText: '+Điểm thưởng',

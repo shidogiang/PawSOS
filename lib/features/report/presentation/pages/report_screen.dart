@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_bloc.dart'; 
 import 'package:paw_sos/features/report/presentation/bloc/report_event.dart';
@@ -248,7 +249,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                       children: [
                         _buildCameraSection(),
                         _buildGPSSection(),
-                        Divider(color: Colors.grey.shade300, thickness: 4, height: 32),
+                        Divider(color: theme.dividerColor, thickness: 2, height: 32),
                         _buildTypeSelection(),
                         _buildConditionSelection(),
                         _buildNoteSection(),
@@ -275,9 +276,11 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                     onPressed: (_hasPhoto && !isSubmitting) ? _submitReport : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFF43F5E),
-                      disabledBackgroundColor: Colors.grey.shade300,
+                      disabledBackgroundColor: theme.brightness == Brightness.dark
+                          ? Colors.white12
+                          : Colors.grey.shade300,
                       foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.grey.shade500,
+                      disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: _hasPhoto ? 2 : 0,
@@ -334,6 +337,8 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
   // Components
 
   Widget _buildCameraSection() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -348,12 +353,12 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
+                    color: theme.colorScheme.onSurface,
                   ),
                   children: const [TextSpan(text: '*', style: TextStyle(color: Colors.red))],
                 ),
               ),
-              const Text('Chỉ chụp trực tiếp', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              Text('Chỉ chụp trực tiếp', style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
             ],
           ),
           const SizedBox(height: 12),
@@ -363,9 +368,9 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
               aspectRatio: 4 / 3,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
+                  color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade300, width: 2), 
+                  border: Border.all(color: theme.dividerColor, width: 2), 
                   image: _hasPhoto && _photoFile != null 
                     ? DecorationImage(image: FileImage(_photoFile!), fit: BoxFit.cover) 
                     : null,
@@ -402,11 +407,11 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                             return Container(
                               width: 60, height: 60,
                               decoration: BoxDecoration(
-                                color: Colors.red.shade100,
+                                color: Colors.red.withValues(alpha: isDark ? 0.24 : 0.14),
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.red.withValues(alpha: 1 - _pulseController.value),
+                                    color: Colors.red.withValues(alpha: (1 - _pulseController.value) * 0.6),
                                     spreadRadius: _pulseController.value * 20,
                                   )
                                 ],
@@ -418,7 +423,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                         const SizedBox(height: 16),
                         const Text('Chạm để mở Camera', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                         const SizedBox(height: 4),
-                        const Text('Hệ thống sẽ nén ảnh tự động', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        Text('Hệ thống sẽ nén ảnh tự động', style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12)),
                       ],
                     ),
               ),
@@ -482,10 +487,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
                       onTap: (_, point) => setModalState(() => picked = point),
                     ),
                     children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.paw_sos.app',
-                      ),
+                      AppMapTileLayer.build(),
                       MarkerLayer(
                         markers: [
                           Marker(
@@ -723,6 +725,7 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
   }
 
   Widget _buildNoteSection() {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Column(
@@ -735,11 +738,11 @@ class _ReportEmergencyScreenState extends State<ReportEmergencyScreen> with Sing
             maxLines: 3,
             decoration: InputDecoration(
               hintText: 'Ví dụ: Bé mèo con nằm dưới gầm xe màu đen...',
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+              hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
               filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+              fillColor: theme.cardColor,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF43F5E))),
             ),
           )

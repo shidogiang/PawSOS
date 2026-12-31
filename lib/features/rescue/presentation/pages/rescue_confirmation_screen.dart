@@ -1,15 +1,19 @@
-import 'package:flutter/material.dart';
-import 'dart:io';
-import 'package:image_picker/image_picker.dart';
 import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
-
+import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
+import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
@@ -17,8 +21,15 @@ import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
 
 class RescueConfirmationScreen extends StatefulWidget {
   final AnimalReportModel mission;
+  final LatLng? exactTargetLocation;
+  final LatLng? initialRescuerLocation;
 
-  const RescueConfirmationScreen({super.key, required this.mission});
+  const RescueConfirmationScreen({
+    super.key,
+    required this.mission,
+    this.exactTargetLocation,
+    this.initialRescuerLocation,
+  });
 
   @override
   State<RescueConfirmationScreen> createState() => _RescueConfirmationScreenState();
@@ -31,12 +42,57 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
   String _selectedStatus = 'Thành công';
   final TextEditingController _noteCtrl = TextEditingController();
 
+  LatLng? _currentRescuerLocation;
+  bool _isVerifyingGps = false;
+
   late AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
+    _currentRescuerLocation = widget.initialRescuerLocation;
     _pulseController = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+    if (_currentRescuerLocation == null) {
+      _refreshArrivalGps();
+    }
+  }
+
+  TrustPolicyConfigModel _currentPolicy(BuildContext context, {bool listen = false}) {
+    try {
+      return listen
+          ? context.watch<TrustPolicyBloc>().state.config
+          : context.read<TrustPolicyBloc>().state.config;
+    } catch (_) {
+      return const TrustPolicyConfigModel();
+    }
+  }
+
+  double? get _currentDistanceMeters {
+    if (_currentRescuerLocation == null || widget.exactTargetLocation == null) return null;
+    return const Distance().as(
+      LengthUnit.Meter,
+      _currentRescuerLocation!,
+      widget.exactTargetLocation!,
+    );
+  }
+
+  Future<LatLng?> _refreshArrivalGps() async {
+    if (_isVerifyingGps) return _currentRescuerLocation;
+    setState(() => _isVerifyingGps = true);
+    try {
+      final res = await LocationService.instance.getCurrentLocation(
+        highAccuracy: true,
+        forceRefresh: true,
+      );
+      if (res.isSuccess && res.position != null) {
+        final loc = LatLng(res.position!.latitude, res.position!.longitude);
+        if (mounted) setState(() => _currentRescuerLocation = loc);
+        return loc;
+      }
+      return _currentRescuerLocation;
+    } finally {
+      if (mounted) setState(() => _isVerifyingGps = false);
+    }
   }
 
   @override
@@ -63,20 +119,63 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
     }
   }
 
-  void _submitConfirmation() {
+  Future<void> _submitConfirmation() async {
     if (_photoFile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng chụp ảnh minh chứng!'), backgroundColor: Colors.orange));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng chụp ảnh minh chứng!'),
+          backgroundColor: Colors.orange,
+        ),
+      );
       return;
     }
-    
+
+    // Luôn xác minh lại tọa độ GPS thực tế trước khi gửi RPC lên CSDL (yêu cầu <= 30m)
+    final liveLoc = await _refreshArrivalGps();
+    if (!mounted) return;
+
+    final maxDist = _currentPolicy(context).completeMissionMaxDistanceMeters;
+    if (liveLoc == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Không thể xác minh vị trí GPS hiện tại. Hãy bật GPS và đứng trong bán kính $maxDist m quanh ca cứu hộ!',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (widget.exactTargetLocation != null) {
+      final distMeters = const Distance().as(
+        LengthUnit.Meter,
+        liveLoc,
+        widget.exactTargetLocation!,
+      );
+      if (distMeters > maxDist) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Bạn đang cách hiện trường ${distMeters.round()} m (vượt quá giới hạn $maxDist m). Không thể xác nhận hoàn tất từ xa!',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+    }
+
     context.read<RescueBloc>().add(
-      CompleteMission(
-        widget.mission.id,
-        _photoFile,
-        _selectedStatus,
-        _noteCtrl.text,
-      )
-    );
+          CompleteMission(
+            widget.mission.id,
+            _photoFile,
+            _selectedStatus,
+            _noteCtrl.text,
+            rescuerLat: liveLoc.latitude,
+            rescuerLng: liveLoc.longitude,
+          ),
+        );
   }
 
   @override
@@ -138,6 +237,8 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildMissionSummary(),
+                        const SizedBox(height: 12),
+                        _buildArrivalGpsBanner(),
                         const SizedBox(height: 16),
                         _buildCameraSection(),
                         const SizedBox(height: 16),
@@ -160,10 +261,12 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                   ),
                   child: SafeArea(
                     child: ElevatedButton.icon(
-                      onPressed: isSubmitting ? null : _submitConfirmation,
+                      onPressed: (isSubmitting || _isVerifyingGps) ? null : _submitConfirmation,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green.shade600, foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade300,
+                        disabledBackgroundColor: theme.brightness == Brightness.dark
+                            ? Colors.white12
+                            : Colors.grey.shade300,
                         padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: isSubmitting ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.verified),
@@ -196,6 +299,51 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
               ],
             ),
           )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArrivalGpsBanner() {
+    final maxDist = _currentPolicy(context, listen: true).completeMissionMaxDistanceMeters;
+    final dist = _currentDistanceMeters;
+    final isOk = _currentRescuerLocation != null && (dist == null || dist <= maxDist);
+    final bannerColor = isOk ? Colors.green : Colors.red;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bannerColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: bannerColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isOk ? Icons.verified_user_rounded : Icons.gps_off_rounded,
+            color: bannerColor,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _isVerifyingGps
+                  ? 'Đang xác minh khoảng cách GPS thực tế...'
+                  : dist != null
+                      ? (isOk
+                          ? 'Đã xác minh hiện trường: cách mục tiêu ${dist.round()} m (≤ $maxDist m).'
+                          : 'Quá xa hiện trường: cách ${dist.round()} m (yêu cầu ≤ $maxDist m).')
+                      : (_currentRescuerLocation != null
+                          ? 'Đã ghi nhận GPS hiện tại — CSDL sẽ đối chiếu bán kính ≤ $maxDist m khi gửi.'
+                          : 'Chưa có GPS hiện tại (bắt buộc ≤ $maxDist m để hoàn tất).'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: bannerColor),
+            ),
+          ),
+          TextButton(
+            onPressed: _isVerifyingGps ? null : _refreshArrivalGps,
+            child: const Text('Đo lại', style: TextStyle(fontSize: 12)),
+          ),
         ],
       ),
     );
@@ -235,7 +383,13 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
                             animation: _pulseController,
                             builder: (context, child) => Container(
                               width: 60, height: 60,
-                              decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: (1 - _pulseController.value) * 0.5), spreadRadius: _pulseController.value * 15)]),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(
+                                  alpha: theme.brightness == Brightness.dark ? 0.22 : 0.12,
+                                ),
+                                shape: BoxShape.circle,
+                                boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: (1 - _pulseController.value) * 0.5), spreadRadius: _pulseController.value * 15)],
+                              ),
                               child: Icon(Icons.camera_alt, color: Colors.blue.shade400, size: 30),
                             ),
                           ),

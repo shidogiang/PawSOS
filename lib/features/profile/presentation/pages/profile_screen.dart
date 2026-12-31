@@ -6,9 +6,11 @@ import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/auth/presentation/pages/login_screen.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
+import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_event.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_state.dart';
+import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
 import 'package:paw_sos/features/profile/presentation/pages/settings_screen.dart';
 import 'package:paw_sos/features/profile/presentation/pages/trust_policy_screen.dart';
 import 'package:paw_sos/features/profile/presentation/pages/trust_score_history_screen.dart';
@@ -32,11 +34,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     context.read<ProfileBloc>().add(LoadProfileData());
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
+  }
+
+  TrustPolicyConfigModel _currentPolicy(BuildContext context) {
+    try {
+      return context.watch<TrustPolicyBloc>().state.config;
+    } catch (_) {
+      return const TrustPolicyConfigModel();
+    }
   }
 
   Future<void> _reloadProfile() async {
     final bloc = context.read<ProfileBloc>();
     bloc.add(LoadProfileData());
+    try {
+      context.read<TrustPolicyBloc>().add(const LoadTrustPolicyConfig());
+    } catch (_) {}
     await bloc.stream
         .firstWhere((s) => s is ProfileLoaded || s is ProfileError)
         .timeout(const Duration(seconds: 8), onTimeout: () => bloc.state);
@@ -253,16 +269,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         kycSubtitleColor = Colors.blue;
     }
 
+    final minRescueScore = _currentPolicy(context).minTrustScoreToRescue;
     String privilegeText;
-    final scoreColor = data.trustScore >= 30 ? Colors.green : Colors.red;
+    final scoreColor = data.trustScore >= minRescueScore ? Colors.green : Colors.red;
     if (data.accountStatus != 'active') {
       privilegeText = 'Tài khoản đang bị hạn chế quyền hoạt động do chế tài bảo mật.';
-    } else if (data.isKycVerified && data.trustScore >= 30) {
+    } else if (data.isKycVerified && data.trustScore >= minRescueScore) {
       privilegeText = 'Quyền lợi: Đủ điều kiện nhận ca cứu hộ & mở khóa GPS thật.';
     } else if (!data.isKycVerified) {
-      privilegeText = 'Hoàn tất KYC và đạt ≥ 30 điểm để mở khóa quyền nhận ca cứu hộ.';
+      privilegeText = 'Hoàn tất KYC và đạt ≥ $minRescueScore điểm để mở khóa quyền nhận ca cứu hộ.';
     } else {
-      privilegeText = 'Điểm tín nhiệm dưới 30: Tạm bị hạn chế nhận ca cứu hộ mới.';
+      privilegeText = 'Điểm tín nhiệm dưới $minRescueScore: Tạm bị hạn chế nhận ca cứu hộ mới.';
     }
 
     return CustomScrollView(

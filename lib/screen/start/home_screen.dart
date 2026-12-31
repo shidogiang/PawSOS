@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
@@ -276,9 +277,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 180,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
+                        color: theme.colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: theme.dividerColor),
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
@@ -289,13 +290,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 options: MapOptions(
                                   initialCenter: _myLocation ?? _defaultMapCenter,
                                   initialZoom: 15.0,
+                                  backgroundColor: theme.brightness == Brightness.dark
+                                      ? const Color(0xFF1A1E26)
+                                      : const Color(0xFFE8EEF3),
                                   interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
                                 ),
                                 children: [
-                                  TileLayer(
-                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                    userAgentPackageName: 'com.paw_sos.app',
-                                  ),
+                                  AppMapTileLayer.build(),
                                   if (_myLocation != null)
                                     MarkerLayer(
                                       markers: [
@@ -357,9 +358,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.verified, size: 48, color: Colors.green.shade200),
+                                Icon(Icons.verified, size: 48, color: Colors.green.withValues(alpha: 0.65)),
                                 const SizedBox(height: 8),
-                                const Text('Khu vực an toàn, không có SOS!', style: TextStyle(color: Colors.grey)),
+                                Text(
+                                  'Khu vực an toàn, không có SOS!',
+                                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                                ),
                               ],
                             ),
                           ),

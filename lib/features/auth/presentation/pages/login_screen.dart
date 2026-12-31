@@ -49,10 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: BlocConsumer<AuthBloc, AuthState>(
           listener: (context, state) {
             if (state is AuthSuccess) {
@@ -155,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 16,
-                            color: Colors.grey.shade600,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 40),
@@ -258,15 +259,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         Row(
                           children: [
-                            Expanded(child: Divider(color: Colors.grey.shade300)),
+                            Expanded(child: Divider(color: theme.dividerColor)),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Text(
                                 'HOẶC',
-                                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                               ),
                             ),
-                            Expanded(child: Divider(color: Colors.grey.shade300)),
+                            Expanded(child: Divider(color: theme.dividerColor)),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -316,7 +317,7 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Nhập Email thật của tài khoản để nhận liên kết đặt lại mật khẩu từ Supabase Auth. '
+              'Nhập Email thật của tài khoản để nhận liên kết đặt lại mật khẩu qua hệ thống xác thực. '
               'Nếu bạn đăng ký bằng SĐT (chưa gắn Email/SMS OTP), hãy liên hệ Quản trị viên hỗ trợ.',
               style: TextStyle(fontSize: 12.5, height: 1.4),
             ),
@@ -350,11 +351,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildDemoLogo() {
+    final theme = Theme.of(context);
     return Container(
       width: 100,
       height: 100,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
@@ -365,7 +367,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
         border: Border.all(
-          color: const Color(0xFFF43F5E).withValues(alpha: 0.1),
+          color: const Color(0xFFF43F5E).withValues(alpha: 0.2),
           width: 4,
         ),
       ),
@@ -382,8 +384,8 @@ class _LoginScreenState extends State<LoginScreen> {
             right: 12,
             child: Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: theme.cardColor,
                 shape: BoxShape.circle,
               ),
               child: const Icon(

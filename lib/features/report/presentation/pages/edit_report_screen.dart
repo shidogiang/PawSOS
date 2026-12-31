@@ -128,7 +128,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildCameraSection(),
-                        Divider(color: Colors.grey.shade300, thickness: 4, height: 32),
+                        Divider(color: theme.dividerColor, thickness: 2, height: 32),
                         _buildTypeSelection(),
                         _buildConditionSelection(),
                         _buildNoteSection(),
@@ -150,7 +150,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
                     onPressed: isSubmitting ? null : _submitUpdate,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange.shade600, foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey.shade300,
+                      disabledBackgroundColor: theme.brightness == Brightness.dark
+                          ? Colors.white12
+                          : Colors.grey.shade300,
                       padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.save),
@@ -200,7 +202,9 @@ class _EditReportScreenState extends State<EditReportScreen> {
               aspectRatio: 4 / 3,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade200, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300, width: 2),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(context).dividerColor, width: 2),
                   image: _newPhotoFile != null 
                     ? DecorationImage(image: FileImage(_newPhotoFile!), fit: BoxFit.cover)
                     : DecorationImage(image: NetworkImage(widget.report.imageUrl), fit: BoxFit.cover),

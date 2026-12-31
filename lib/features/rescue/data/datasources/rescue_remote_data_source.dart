@@ -39,6 +39,8 @@ abstract class RescueRemoteDataSource {
     required dynamic imageFile,
     required String resultStatus,
     required String note,
+    double? rescuerLat,
+    double? rescuerLng,
   });
   Future<CancelMissionResult> cancelMission({
     required String reportId,
@@ -117,7 +119,15 @@ class RescueRemoteDataSourceImpl implements RescueRemoteDataSource {
     required dynamic imageFile,
     required String resultStatus,
     required String note,
+    double? rescuerLat,
+    double? rescuerLng,
   }) async {
+    if (rescuerLat == null || rescuerLng == null) {
+      throw Exception(
+        'Location Required: Không xác định được vị trí GPS hiện tại để xác minh bạn đã có mặt tại hiện trường.',
+      );
+    }
+
     try {
       final fileExt = imageFile.path.split('.').last;
       final fileName = '${DateTime.now().millisecondsSinceEpoch}_$reportId.$fileExt';
@@ -135,6 +145,8 @@ class RescueRemoteDataSourceImpl implements RescueRemoteDataSource {
         'p_image_url': imageUrl,
         'p_result': resultStatus,
         'p_note': note,
+        'p_rescuer_lat': rescuerLat,
+        'p_rescuer_lng': rescuerLng,
       });
       return response == true;
     } on PostgrestException catch (e) {

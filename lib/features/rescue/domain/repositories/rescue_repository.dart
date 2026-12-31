@@ -5,7 +5,14 @@ abstract class RescueRepository {
   Future<List<AnimalReportModel>> getRadarReports();
   Future<bool> acceptMission(String reportId, {double? startLat, double? startLng});
   Future<AnimalReportModel?> getOngoingMission();
-  Future<bool> completeMission(String reportId, dynamic photoFile, String resultStatus, String note);
+  Future<bool> completeMission(
+    String reportId,
+    dynamic photoFile,
+    String resultStatus,
+    String note, {
+    double? rescuerLat,
+    double? rescuerLng,
+  });
   Future<CancelMissionResult> cancelMission({
     required String reportId,
     double? cancelLat,

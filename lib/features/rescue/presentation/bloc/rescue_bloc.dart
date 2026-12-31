@@ -121,6 +121,8 @@ class RescueBloc extends Bloc<RescueEvent, RescueState> {
           event.imageFile,
           event.resultStatus,
           event.note,
+          rescuerLat: event.rescuerLat,
+          rescuerLng: event.rescuerLng,
         );
         if (success) {
           final updatedStartMap = Map<String, LatLng>.from(state.missionStartLocations);

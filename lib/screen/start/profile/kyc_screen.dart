@@ -254,42 +254,44 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   Widget _buildVerifiedView() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.green.shade200, width: 1.5),
+            border: Border.all(color: Colors.green.withValues(alpha: isDark ? 0.45 : 0.35), width: 1.5),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               CircleAvatar(
                 radius: 40,
-                backgroundColor: Colors.green.shade50,
-                child: Icon(Icons.verified_user, color: Colors.green.shade600, size: 48),
+                backgroundColor: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                child: Icon(Icons.verified_user, color: isDark ? Colors.green.shade300 : Colors.green.shade600, size: 48),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Định danh Hiệp Sĩ Đã Xác Thực ✅',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 8),
               Text(
                 'Tài khoản của bạn đã vượt qua quy trình kiểm duyệt KYC của Quản trị viên. Bạn có quyền nhận ca cứu hộ và mở khóa tọa độ GPS chính xác.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700, height: 1.5),
+                style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant, height: 1.5),
               ),
               if (_phoneNumber.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Chip(
                   avatar: const Icon(Icons.phone, size: 16, color: Colors.green),
                   label: Text('SĐT xác thực: ${PhoneNormalizer.maskPhone(_phoneNumber)}'),
-                  backgroundColor: Colors.green.shade50,
+                  backgroundColor: Colors.green.withValues(alpha: isDark ? 0.18 : 0.1),
                 ),
               ],
               const SizedBox(height: 20),
@@ -306,6 +308,8 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   Widget _buildPendingView() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final hash = _latestRequest?['id_card_number_hash']?.toString() ?? '';
     final created = _latestRequest?['created_at']?.toString() ?? '';
     final frontUrl = _latestRequest?['front_id_image_url']?.toString();
@@ -318,17 +322,17 @@ class _KycScreenState extends State<KycScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.cardColor,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.orange.shade200),
+          border: Border.all(color: Colors.orange.withValues(alpha: isDark ? 0.45 : 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             CircleAvatar(
               radius: 36,
-              backgroundColor: Colors.orange.shade50,
-              child: Icon(Icons.hourglass_top_rounded, color: Colors.orange.shade700, size: 40),
+              backgroundColor: Colors.orange.withValues(alpha: isDark ? 0.2 : 0.12),
+              child: Icon(Icons.hourglass_top_rounded, color: isDark ? Colors.orange.shade300 : Colors.orange.shade700, size: 40),
             ),
             const SizedBox(height: 14),
             const Text(
@@ -339,14 +343,14 @@ class _KycScreenState extends State<KycScreen> {
             Text(
               'Hồ sơ của bạn đã được mã hóa SHA-256 và gửi lên Admin Portal. Sau khi Quản trị viên phê duyệt, bạn sẽ nhận được thông báo ngay lập tức.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
             ),
             if (hash.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -359,7 +363,7 @@ class _KycScreenState extends State<KycScreen> {
               const SizedBox(height: 6),
               Text(
                 'Thời gian nộp: ${DateTime.tryParse(created)?.toLocal().toString().substring(0, 16) ?? created}',
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 16),
@@ -389,6 +393,7 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   Widget _buildNetworkPreview(String url, String label) {
+    final theme = Theme.of(context);
     return Column(
       children: [
         ClipRRect(
@@ -400,8 +405,8 @@ class _KycScreenState extends State<KycScreen> {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => Container(
               height: 76,
-              color: Colors.grey.shade200,
-              child: const Icon(Icons.image_not_supported, color: Colors.grey),
+              color: theme.colorScheme.surfaceContainerHighest,
+              child: Icon(Icons.image_not_supported, color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -412,6 +417,8 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   Widget _buildSubmitFormView() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final rejectionReason =
         (_latestRequest != null && _latestRequest!['status'] == 'rejected')
             ? _latestRequest!['rejection_reason']?.toString()
@@ -429,12 +436,12 @@ class _KycScreenState extends State<KycScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  color: Colors.blue.shade50,
+                  color: Colors.blue.withValues(alpha: isDark ? 0.16 : 0.1),
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.admin_panel_settings, color: Colors.blue.shade600),
+                      Icon(Icons.admin_panel_settings, color: isDark ? Colors.lightBlue.shade300 : Colors.blue.shade600),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -442,12 +449,19 @@ class _KycScreenState extends State<KycScreen> {
                           children: [
                             Text(
                               'Bảo vệ an toàn cộng đồng & Két sắt GPS',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue.shade800),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.lightBlue.shade200 : Colors.blue.shade800,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Số CCCD của bạn được băm SHA-256 trên thiết bị trước khi gửi. Sau khi Admin duyệt, tài khoản được nâng lên bậc Hiệp Sĩ.',
-                              style: TextStyle(fontSize: 12, color: Colors.blue.shade700),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark ? Colors.lightBlue.shade100 : Colors.blue.shade700,
+                              ),
                             ),
                           ],
                         ),
@@ -460,18 +474,22 @@ class _KycScreenState extends State<KycScreen> {
                     margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.red.shade200),
+                      border: Border.all(color: Colors.red.withValues(alpha: isDark ? 0.45 : 0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: Colors.red.shade700),
+                        Icon(Icons.warning_amber_rounded, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Hồ sơ lần trước bị từ chối: $rejectionReason. Vui lòng chụp lại rõ nét và gửi lại.',
-                            style: TextStyle(fontSize: 12, color: Colors.red.shade800, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -482,17 +500,17 @@ class _KycScreenState extends State<KycScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'BƯỚC 1: THÔNG TIN ĐỊNH DANH',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurfaceVariant, letterSpacing: 1),
                       ),
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: theme.cardColor,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
                         ),
                         child: Column(
                           children: [
@@ -501,30 +519,43 @@ class _KycScreenState extends State<KycScreen> {
                                 Container(
                                   width: 40,
                                   height: 40,
-                                  decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
-                                  child: Icon(Icons.phone, color: Colors.green.shade500, size: 20),
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(Icons.phone, color: isDark ? Colors.green.shade300 : Colors.green.shade600, size: 20),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Số điện thoại tài khoản', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                                      Text('Số điện thoại tài khoản', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
                                       Text(
                                         _phoneNumber.isNotEmpty ? PhoneNormalizer.maskPhone(_phoneNumber) : 'Chưa cập nhật',
-                                        style: const TextStyle(fontSize: 12, color: Colors.grey, fontFamily: 'monospace'),
+                                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontFamily: 'monospace'),
                                       ),
                                     ],
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(8)),
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: isDark ? 0.2 : 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.check, color: Colors.green.shade600, size: 12),
+                                      Icon(Icons.check, color: isDark ? Colors.green.shade300 : Colors.green.shade600, size: 12),
                                       const SizedBox(width: 4),
-                                      Text('Đã liên kết', style: TextStyle(color: Colors.green.shade700, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      Text(
+                                        'Đã liên kết',
+                                        style: TextStyle(
+                                          color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -542,7 +573,7 @@ class _KycScreenState extends State<KycScreen> {
                                 counterText: '',
                                 helperText: _isCccdValid
                                     ? 'SHA-256: ${PureDartSha256.hash(_cccdCtrl.text.trim()).substring(0, 18)}...'
-                                    : 'Tự động băm SHA-256 trước khi lưu vào DB',
+                                    : 'Tự động băm SHA-256 bảo mật trước khi gửi lên hệ thống',
                               ),
                             ),
                           ],
@@ -552,9 +583,9 @@ class _KycScreenState extends State<KycScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             'BƯỚC 2: ẢNH CĂN CƯỚC CÔNG DÂN',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurfaceVariant, letterSpacing: 1),
                           ),
                           Text('* Ảnh rõ nét', style: TextStyle(fontSize: 10, color: Colors.red.shade400, fontWeight: FontWeight.bold)),
                         ],
@@ -568,9 +599,9 @@ class _KycScreenState extends State<KycScreen> {
                         ],
                       ),
                       const SizedBox(height: 22),
-                      const Text(
+                      Text(
                         'BƯỚC 3: ẢNH CHÂN DUNG SELFIE',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurfaceVariant, letterSpacing: 1),
                       ),
                       const SizedBox(height: 8),
                       GestureDetector(
@@ -578,9 +609,15 @@ class _KycScreenState extends State<KycScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: _selfieFile != null ? Colors.green.shade50 : Colors.white,
+                            color: _selfieFile != null
+                                ? Colors.green.withValues(alpha: isDark ? 0.16 : 0.1)
+                                : theme.cardColor,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: _selfieFile != null ? Colors.green.shade400 : Colors.grey.shade200),
+                            border: Border.all(
+                              color: _selfieFile != null
+                                  ? Colors.green.shade400
+                                  : theme.dividerColor.withValues(alpha: 0.6),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -588,7 +625,7 @@ class _KycScreenState extends State<KycScreen> {
                                 width: 76,
                                 height: 76,
                                 decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
+                                  color: Colors.blue.withValues(alpha: isDark ? 0.18 : 0.1),
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: _selfieFile != null ? Colors.green.shade400 : Colors.blue.shade300,
@@ -610,26 +647,30 @@ class _KycScreenState extends State<KycScreen> {
                                         children: [
                                           Row(
                                             children: [
-                                              Icon(Icons.check_circle, color: Colors.green.shade600, size: 16),
+                                              Icon(Icons.check_circle, color: isDark ? Colors.green.shade300 : Colors.green.shade600, size: 16),
                                               const SizedBox(width: 6),
                                               Text(
                                                 'Đã chụp ảnh chân dung',
-                                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.green.shade700),
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                                                ),
                                               ),
                                             ],
                                           ),
                                           const SizedBox(height: 4),
-                                          const Text('Chạm để chụp lại nếu muốn thay ảnh khác.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                          Text('Chạm để chụp lại nếu muốn thay ảnh khác.', style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
                                         ],
                                       )
-                                    : const Column(
+                                    : Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text('Chụp ảnh chân dung đối chiếu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
-                                          SizedBox(height: 4),
+                                          Text('Chụp ảnh chân dung đối chiếu', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
+                                          const SizedBox(height: 4),
                                           Text(
                                             'Ảnh chân dung giúp Quản trị viên đối chiếu trực tiếp với khuôn mặt trên CCCD trước khi cấp quyền Hiệp Sĩ.',
-                                            style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
+                                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, height: 1.4),
                                           ),
                                         ],
                                       ),
@@ -653,8 +694,8 @@ class _KycScreenState extends State<KycScreen> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -5))],
+              color: theme.cardColor,
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06), blurRadius: 10, offset: const Offset(0, -5))],
             ),
             child: SafeArea(
               child: ElevatedButton.icon(
@@ -664,8 +705,8 @@ class _KycScreenState extends State<KycScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.blue.shade600,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  disabledForegroundColor: Colors.grey.shade500,
+                  disabledBackgroundColor: isDark ? Colors.white12 : Colors.grey.shade300,
+                  disabledForegroundColor: theme.colorScheme.onSurfaceVariant,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -676,7 +717,7 @@ class _KycScreenState extends State<KycScreen> {
         if (_isSubmitting)
           Positioned.fill(
             child: Container(
-              color: Colors.white.withValues(alpha: 0.92),
+              color: theme.scaffoldBackgroundColor.withValues(alpha: 0.92),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -684,7 +725,7 @@ class _KycScreenState extends State<KycScreen> {
                   const SizedBox(height: 20),
                   const Text('Đang băm SHA-256 & tải ảnh bảo mật...', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  Text('Đang đồng bộ lên Supabase Storage & kyc_requests', style: TextStyle(color: Colors.grey.shade600)),
+                  Text('Đang gửi hồ sơ xác thực lên máy chủ...', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -698,6 +739,8 @@ class _KycScreenState extends State<KycScreen> {
     required File? file,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isDone = file != null;
     return GestureDetector(
       onTap: onTap,
@@ -705,9 +748,12 @@ class _KycScreenState extends State<KycScreen> {
         aspectRatio: 4 / 3,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isDone ? Colors.blue.shade500 : Colors.grey.shade300, width: isDone ? 2 : 1),
+            border: Border.all(
+              color: isDone ? Colors.blue.shade500 : theme.dividerColor.withValues(alpha: 0.7),
+              width: isDone ? 2 : 1,
+            ),
           ),
           child: isDone
               ? Stack(
@@ -734,13 +780,16 @@ class _KycScreenState extends State<KycScreen> {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle),
-                      child: Icon(Icons.badge, color: Colors.blue.shade400),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withValues(alpha: isDark ? 0.2 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.badge, color: isDark ? Colors.lightBlue.shade300 : Colors.blue.shade400),
                     ),
                     const SizedBox(height: 8),
-                    Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87)),
+                    Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
                     const SizedBox(height: 2),
-                    Text('Chạm để chụp / chọn', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                    Text('Chạm để chụp / chọn', style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant)),
                   ],
                 ),
         ),

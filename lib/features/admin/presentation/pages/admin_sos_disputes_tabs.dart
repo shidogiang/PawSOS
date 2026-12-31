@@ -4,12 +4,14 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import '../../data/datasources/admin_remote_data_source.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
 import '../bloc/admin_state.dart';
+import '../widgets/admin_filter_chip.dart';
 import 'admin_users_penalties_tab.dart';
 
 class AdminSosMonitorTab extends StatefulWidget {
@@ -149,10 +151,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                     initialZoom: 15.5,
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.paw_sos.admin',
-                    ),
+                    AppMapTileLayer.build(isAdmin: true),
                     CircleLayer(
                       circles: [
                         CircleMarker(
@@ -529,10 +528,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
         FlutterMap(
           options: MapOptions(initialCenter: initialCenter, initialZoom: 13.0),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.paw_sos.admin',
-            ),
+            AppMapTileLayer.build(isAdmin: true),
             CircleLayer(
               circles: validReports.map((r) {
                 Color color = Colors.orange;
@@ -596,18 +592,22 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
         Positioned(
           top: 12,
           left: 12,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+              ),
+              child: Text(
+                'Bản đồ Chỉ huy: ${validReports.length} ca SOS (Đỏ: OPEN • Xanh: IN_PROGRESS • Lá: RESOLVED)',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
             ),
-            child: Text(
-              'Bản đồ Chỉ huy: ${validReports.length} ca SOS (Đỏ: OPEN • Xanh: IN_PROGRESS • Lá: RESOLVED)',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-            ),
-          ),
         ),
       ],
     );
@@ -620,7 +620,7 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
         return Column(
           children: [
             Container(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
                 children: [
@@ -633,11 +633,8 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                           final isSelected = state.reportStatusFilter == val;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(
-                                opt['label']!,
-                                style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : Colors.black87),
-                              ),
+                            child: AdminFilterChip(
+                              label: opt['label']!,
                               selected: isSelected,
                               selectedColor: const Color(0xFFF43F5E),
                               onSelected: (_) {
@@ -704,6 +701,8 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
     AnimalReportModel report,
     ExactLocationResult? unlocked,
   ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     Color badgeColor = Colors.orange;
     if (report.status == 'RESOLVED') badgeColor = Colors.green;
     if (report.status == 'IN_PROGRESS') badgeColor = Colors.blue;
@@ -713,10 +712,10 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
+        border: Border.all(color: isDark ? Colors.white12 : Colors.grey.shade200),
+        boxShadow: isDark ? null : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -774,12 +773,12 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                       report.description.isEmpty ? 'Không có ghi chú' : report.description,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.black87),
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Tọa độ nhiễu: (${report.noiseLat?.toStringAsFixed(5) ?? '--'}, ${report.noiseLng?.toStringAsFixed(5) ?? '--'}) • ${report.timeAgo}',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -791,9 +790,9 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: isDark ? Colors.red.withValues(alpha: 0.16) : Colors.red.shade50,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.shade200),
+                border: Border.all(color: isDark ? Colors.red.shade400 : Colors.red.shade200),
               ),
               child: Row(
                 children: [
@@ -802,7 +801,11 @@ class _AdminSosMonitorTabState extends State<AdminSosMonitorTab> {
                   Expanded(
                     child: Text(
                       'Tọa độ thật đã mở khóa: ${unlocked.exactLat.toStringAsFixed(6)}, ${unlocked.exactLng.toStringAsFixed(6)}',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red.shade800),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                      ),
                     ),
                   ),
                 ],
@@ -993,7 +996,7 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
           return Column(
             children: [
               Container(
-                color: Colors.white,
+                color: Theme.of(context).cardColor,
                 child: TabBar(
                   labelColor: const Color(0xFFF43F5E),
                   unselectedLabelColor: Colors.grey,
@@ -1043,16 +1046,18 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               itemCount: state.disputes.length,
               itemBuilder: (context, index) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
         final d = state.disputes[index];
         final isPending = d.status == 'PENDING';
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isPending ? Colors.orange.shade300 : Colors.grey.shade200,
+              color: isPending ? Colors.orange.shade300 : (isDark ? Colors.white12 : Colors.grey.shade200),
               width: isPending ? 1.5 : 1,
             ),
           ),
@@ -1065,12 +1070,16 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: isDark ? Colors.red.withValues(alpha: 0.18) : Colors.red.shade50,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       d.disputeType,
-                      style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold, fontSize: 11),
+                      style: TextStyle(
+                        color: isDark ? Colors.red.shade200 : Colors.red.shade700,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                   Text(
@@ -1078,7 +1087,7 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: isPending ? Colors.orange.shade800 : Colors.green.shade700,
+                      color: isPending ? Colors.orange.shade600 : Colors.green.shade600,
                     ),
                   ),
                 ],
@@ -1086,11 +1095,13 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Ca SOS: ${d.reportAnimalType} (#${d.reportId.length >= 8 ? d.reportId.substring(0, 8) : d.reportId})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 4),
-              Text('Người báo cáo vi phạm: ${d.flaggedByName} • Người bị tố cáo: ${d.accusedUserName}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+              Text(
+                'Người báo cáo vi phạm: ${d.flaggedByName} • Người bị tố cáo: ${d.accusedUserName}',
+                style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.grey.shade700),
+              ),
               const SizedBox(height: 6),
               Text('Bằng chứng: ${d.evidenceDescription}', style: const TextStyle(fontSize: 13)),
               if (d.evidenceImageUrl != null && d.evidenceImageUrl!.isNotEmpty) ...[
@@ -1152,20 +1163,25 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
   }
 
   Widget _buildAdoptionsView(BuildContext context, AdminState state) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Container(
           width: double.infinity,
-          color: Colors.purple.shade50,
+          color: isDark ? Colors.purple.withValues(alpha: 0.16) : Colors.purple.shade50,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              const Icon(Icons.auto_fix_high, color: Colors.purple, size: 20),
+              Icon(Icons.auto_fix_high, color: isDark ? Colors.purple.shade200 : Colors.purple, size: 20),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Quét quá hạn & tự động trừ -10 điểm/tuần (giờ Server)',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.purple),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.purple.shade100 : Colors.purple,
+                  ),
                 ),
               ),
               ElevatedButton.icon(
@@ -1207,6 +1223,7 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
                     padding: const EdgeInsets.all(16),
                     itemCount: state.adoptions.length,
                     itemBuilder: (context, index) {
+                    final theme = Theme.of(context);
                     final a = state.adoptions[index];
                     final weekUrls = [a.week1Image, a.week2Image, a.week3Image, a.week4Image];
 
@@ -1214,10 +1231,12 @@ class AdminDisputesAndAdoptionTab extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: a.verifiedByAdmin ? Colors.green.shade300 : Colors.purple.shade200,
+              color: a.verifiedByAdmin
+                  ? Colors.green.shade400
+                  : (isDark ? Colors.purple.shade300.withValues(alpha: 0.4) : Colors.purple.shade200),
             ),
           ),
           child: Column(

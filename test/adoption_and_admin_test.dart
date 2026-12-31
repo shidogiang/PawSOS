@@ -37,6 +37,9 @@ import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
 
 class _FakeRescueSuccessRepo implements RescueRepository {
   String? lastResultStatus;
+  double? lastRescuerLat;
+  double? lastRescuerLng;
+  Exception? nextCompleteError;
 
   @override
   Future<List<AnimalReportModel>> getRadarReports() async => const [];
@@ -70,9 +73,14 @@ class _FakeRescueSuccessRepo implements RescueRepository {
     String reportId,
     dynamic photoFile,
     String resultStatus,
-    String note,
-  ) async {
+    String note, {
+    double? rescuerLat,
+    double? rescuerLng,
+  }) async {
+    if (nextCompleteError != null) throw nextCompleteError!;
     lastResultStatus = resultStatus;
+    lastRescuerLat = rescuerLat;
+    lastRescuerLng = rescuerLng;
     return true;
   }
 }
@@ -466,16 +474,39 @@ void main() {
           cancelMissionUseCase: CancelMissionUseCase(repo),
         );
 
+        // Kiểm chứng chặn hoàn tất từ xa (> 30m) theo ràng buộc CSDL ST_Distance <= 30m
+        repo.nextCompleteError = Exception(
+          'Too Far From Scene: Bạn đang cách vị trí ca cứu hộ 211.0 m (vượt quá giới hạn 30 m).',
+        );
+        bloc.add(CompleteMission(
+          'r-tc12',
+          File('dummy_far.jpg'),
+          'Thành công',
+          'Thử bấm hoàn tất từ xa',
+          rescuerLat: 10.7790,
+          rescuerLng: 106.7009,
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(bloc.state.actionStatus, equals(RescueActionStatus.error));
+        expect(bloc.state.actionMessage, contains('Too Far From Scene'));
+
+        // Khi Hiệp sĩ đứng trong bán kính <= 30m -> hoàn tất thành công & truyền đúng tọa độ GPS
+        repo.nextCompleteError = null;
         bloc.add(CompleteMission(
           'r-tc12',
           File('dummy_success.jpg'),
           'Thành công',
           'Đã đưa bé tới trạm thú y an toàn',
+          rescuerLat: 10.7769,
+          rescuerLng: 106.7009,
         ));
         await Future<void>.delayed(const Duration(milliseconds: 20));
 
         expect(bloc.state.actionStatus, equals(RescueActionStatus.completed));
         expect(repo.lastResultStatus, equals('Thành công'));
+        expect(repo.lastRescuerLat, closeTo(10.7769, 1e-6));
+        expect(repo.lastRescuerLng, closeTo(106.7009, 1e-6));
+        expect(const TrustPolicyConfigModel().completeMissionMaxDistanceMeters, equals(30));
 
         // Log thưởng +10 điểm TRUST_SCORE_BONUS và hồ sơ adoption_tracking tuần 1
         final bonus = TrustHistoryModel.fromJson({
@@ -766,9 +797,11 @@ void main() {
         final policy = TrustPolicyConfigModel.fromSettingsRows([
           {'key': 'cancel_en_route_penalty_points', 'value': bloc.state.systemSettings.single.value},
           {'key': 'cancel_en_route_threshold_meters', 'value': '80'},
+          {'key': 'complete_mission_max_distance_meters', 'value': '45'},
         ]);
         expect(policy.cancelEnRoutePenaltyPoints, equals(-20));
         expect(policy.cancelEnRouteThresholdMeters, equals(80));
+        expect(policy.completeMissionMaxDistanceMeters, equals(45));
         expect(bloc.state.auditLogs.first.oldData?['value'], equals('-15'));
         expect(bloc.state.auditLogs.first.newData?['value'], equals('-20'));
 
@@ -779,6 +812,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(policyBloc.state.config.cancelEnRoutePenaltyPoints, equals(-20));
         expect(policyBloc.state.config.cancelEnRouteThresholdMeters, equals(80));
+        expect(policyBloc.state.config.completeMissionMaxDistanceMeters, equals(45));
         await policyBloc.close();
 
         // Phát thông báo SYSTEM cho toàn bộ người dùng
