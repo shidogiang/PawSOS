@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 
 class RadarItemCard extends StatelessWidget {
@@ -39,9 +40,11 @@ class RadarItemCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            ClipRRect(
+            AppNetworkImage(
+              url: report.imageUrl,
+              width: 80,
+              height: 80,
               borderRadius: BorderRadius.circular(12),
-              child: Image.network(report.imageUrl, width: 80, height: 80, fit: BoxFit.cover),
             ),
             const SizedBox(width: 12),
             Expanded(

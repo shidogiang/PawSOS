@@ -16,9 +16,17 @@ class MyReportInitial extends ReportState {}
 class MyReportLoading extends ReportState {}
 class MyReportLoaded extends ReportState {
   final List<AnimalReportModel> reports;
-  MyReportLoaded(this.reports);
+  final String? feedbackError;
+  final int feedbackNonce;
+
+  MyReportLoaded(
+    this.reports, {
+    this.feedbackError,
+    this.feedbackNonce = 0,
+  });
+
   @override
-  List<Object?> get props => [reports];
+  List<Object?> get props => [reports, feedbackError, feedbackNonce];
 }
 class MyReportError extends ReportState {
   final String message;

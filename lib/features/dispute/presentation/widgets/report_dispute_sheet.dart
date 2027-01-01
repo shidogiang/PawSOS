@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import '../../data/datasources/dispute_remote_data_source.dart';
 
@@ -112,7 +111,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
 
     setState(() => _isSubmitting = true);
     try {
-      final ds = DisputeRemoteDataSource(Supabase.instance.client);
+      final ds = DisputeRemoteDataSource();
       await ds.submitDispute(
         reportId: widget.reportId,
         accusedUserId: widget.accusedUserId,
@@ -336,7 +335,7 @@ class _ReportDisputeSheetBodyState extends State<_ReportDisputeSheetBody> {
 }
 
 void showMyPenaltiesSheet(BuildContext context) {
-  final ds = DisputeRemoteDataSource(Supabase.instance.client);
+  final ds = DisputeRemoteDataSource();
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -453,7 +452,7 @@ void showMyPenaltiesSheet(BuildContext context) {
 }
 
 void showMyDisputesSheet(BuildContext context) {
-  final ds = DisputeRemoteDataSource(Supabase.instance.client);
+  final ds = DisputeRemoteDataSource();
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,

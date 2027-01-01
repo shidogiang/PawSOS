@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:paw_sos/core/utils/bloc_transformers.dart';
 import 'package:paw_sos/features/notification/domain/usecases/mark_all_noti_usecase.dart';
@@ -34,13 +35,17 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     on<MarkAsReadEvent>((event, emit) async {
       try {
         await markNotificationReadUseCase.call(event.notificationId);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('NotificationBloc.MarkAsReadEvent error: $e');
+      }
     });
 
     on<MarkAllAsReadEvent>((event, emit) async {
       try {
         await markAllNotificationsReadUseCase?.call();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('NotificationBloc.MarkAllAsReadEvent error: $e');
+      }
     });
   }
 }

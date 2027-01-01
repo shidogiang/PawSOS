@@ -9,6 +9,7 @@ import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_state.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/profile_bloc.dart';
@@ -312,7 +313,21 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
 
     return RefreshIndicator(
       onRefresh: reloadMyReports,
-      child: BlocBuilder<MyReportBloc, ReportState>(
+      child: BlocConsumer<MyReportBloc, ReportState>(
+        listenWhen: (prev, curr) =>
+            curr is MyReportLoaded &&
+            curr.feedbackError != null &&
+            (prev is! MyReportLoaded || prev.feedbackNonce != curr.feedbackNonce),
+        listener: (context, state) {
+          if (state is MyReportLoaded && state.feedbackError != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.feedbackError!),
+                backgroundColor: Colors.red.shade700,
+              ),
+            );
+          }
+        },
         builder: (context, state) {
           if (state is MyReportLoading) {
             return ListView(
@@ -807,13 +822,12 @@ class _DynamicAdoptionCardState extends State<_DynamicAdoptionCard> {
           const SizedBox(height: 12),
           Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundImage: NetworkImage(
-                  model.petImageUrl ??
-                      'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?q=80&w=200&auto=format&fit=crop',
+              ClipOval(
+                child: AppNetworkImage(
+                  url: model.petImageUrl,
+                  width: 48,
+                  height: 48,
                 ),
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
               const SizedBox(width: 12),
               Expanded(

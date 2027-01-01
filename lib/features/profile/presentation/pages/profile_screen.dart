@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/auth/presentation/pages/login_screen.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
@@ -363,12 +364,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: CircleAvatar(
                             radius: 46,
                             backgroundColor: theme.colorScheme.primaryContainer,
-                            backgroundImage: (data.avatarUrl != null && data.avatarUrl!.isNotEmpty)
+                            backgroundImage: AppNetworkImage.isValidHttpUrl(data.avatarUrl)
                                 ? NetworkImage(data.avatarUrl!)
+                                : null,
+                            onBackgroundImageError: AppNetworkImage.isValidHttpUrl(data.avatarUrl)
+                                ? (_, _) {}
                                 : null,
                             child: data.isUploadingAvatar
                                 ? const CircularProgressIndicator(strokeWidth: 2.5)
-                                : (data.avatarUrl == null || data.avatarUrl!.isEmpty)
+                                : (!AppNetworkImage.isValidHttpUrl(data.avatarUrl))
                                     ? Text(
                                         data.displayName.isNotEmpty
                                             ? data.displayName[0].toUpperCase()

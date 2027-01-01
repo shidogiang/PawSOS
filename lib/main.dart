@@ -7,7 +7,7 @@ import 'package:paw_sos/core/notifications/device_notification_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/core/settings/app_settings_repository.dart';
 import 'package:paw_sos/core/theme/app_theme.dart';
-import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
+import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasource.dart';
 import 'package:paw_sos/features/adoption/data/repositories/adoption_repository_impl.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_activity_stats_usecase.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_my_tracking_usecase.dart';

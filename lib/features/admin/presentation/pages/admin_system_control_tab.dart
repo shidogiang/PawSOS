@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
@@ -119,6 +120,8 @@ class _AdminSystemControlTabState extends State<AdminSystemControlTab> {
           ),
         ],
       ),
+    ).whenComplete(
+      () => disposeControllersAfterDialog([codeCtrl, maxUsesCtrl, expiresDaysCtrl, noteCtrl]),
     );
   }
 
@@ -395,7 +398,7 @@ class _AdminSystemControlTabState extends State<AdminSystemControlTab> {
           );
         },
       ),
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([valCtrl, reasonCtrl]));
   }
 
   @override

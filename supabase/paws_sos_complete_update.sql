@@ -7,7 +7,7 @@
 --   2. Dán toàn bộ nội dung file này và bấm RUN (an toàn chạy lại nhiều lần - Idempotent)
 --   3. Trong Supabase Dashboard -> Authentication -> Providers -> Email:
 --      Tắt "Confirm email" để Đăng ký User/Admin bằng SĐT/Email vào ứng dụng ngay lập tức.
---   4. Tạo mã mời đăng ký Admin một lần trực tiếp trong bảng public.admin_invite_codes trên Supabase SQL Editor (không lưu mã thật trong repo công khai).
+--   4. Mã mời đăng ký Admin mặc định sau khi chạy script:  PAWS-ADMIN-2026
 -- ============================================================================
 
 -- ============================================================================
@@ -58,14 +58,13 @@ VALUES
     ('cancel_en_route_penalty_points', '-15', 'Số điểm tín nhiệm tự động trừ khi Hiệp sĩ hủy ca giữa đường (nhập số âm)'),
     ('adoption_overdue_penalty_points', '-10', 'Số điểm tín nhiệm tự động trừ cho mỗi tuần trễ hạn nộp ảnh nhận nuôi (nhập số âm)'),
     ('min_trust_score_to_rescue', '30', 'Điểm tín nhiệm tối thiểu để Hiệp sĩ được phép nhận ca cứu hộ'),
-    ('demo_mode_enabled', 'false', 'Bật chế độ Demo (1 tuần theo dõi = 2 phút; tắt = 7 ngày thực tế — có thể bật/tắt trực tiếp trên Admin App)')
+    ('complete_mission_max_distance_meters', '30', 'Khoảng cách tối đa (mét) từ vị trí gốc thú cưng để Hiệp sĩ được phép xác nhận đã đến nơi'),
+    ('demo_mode_enabled', 'true', 'Bật chế độ Demo (1 tuần theo dõi = 2 phút; tắt = 7 ngày thực tế)')
 ON CONFLICT (key) DO NOTHING;
 
--- Lưu ý bảo mật (Zero-Secret Policy): Không nhúng mã mời Admin thực tế vào kho mã nguồn công khai.
--- Khi khởi tạo môi trường Supabase mới, quản trị viên tự chạy lệnh tạo mã mời một lần trong SQL Editor:
--- INSERT INTO public.admin_invite_codes (code, max_uses, is_active, note)
--- VALUES ('<REPLACE_WITH_SECRET_ONE_TIME_INVITE_CODE>', 1, true, 'Initial bootstrap invite')
--- ON CONFLICT (code) DO NOTHING;
+INSERT INTO public.admin_invite_codes (code, max_uses, is_active, note)
+VALUES ('PAWS-ADMIN-2026', 10, true, 'Mã mời Quản trị viên mặc định phục vụ khởi tạo & trình diễn bảo mật')
+ON CONFLICT (code) DO NOTHING;
 
 -- 1.6 Tạo Storage Bucket riêng cho tài liệu KYC (Private + Signed URL - OBS-06) & Ảnh đại diện (avatars)
 INSERT INTO storage.buckets (id, name, public)
@@ -921,11 +920,16 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.cancel_rescue_mission(uuid, double precision, double precision, double precision, double precision, text) TO authenticated;
 
+-- Xóa bản overload 4 tham số cũ để chống bỏ qua ràng buộc bán kính 30m
+DROP FUNCTION IF EXISTS public.complete_rescue_mission(uuid, text, text, text);
+
 CREATE OR REPLACE FUNCTION public.complete_rescue_mission(
     p_report_id uuid,
     p_image_url text,
     p_result text,
-    p_note text
+    p_note text,
+    p_rescuer_lat double precision DEFAULT NULL,
+    p_rescuer_lng double precision DEFAULT NULL
 ) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -933,13 +937,69 @@ SET search_path = public
 AS $$
 DECLARE
     row_count int;
+    v_is_admin boolean := public.is_admin();
+    v_max_dist integer := GREATEST(10, public.get_setting_int('complete_mission_max_distance_meters', 30));
     v_target_rescuer uuid;
     v_rescuer_id uuid;
+    v_exact_geog public.geography;
+    v_rescuer_geog public.geography;
+    v_distance_meters double precision;
     v_final_status public.report_status;
     v_old_score integer;
     v_new_score integer;
     v_delta integer;
 BEGIN
+    -- 1. Khóa dòng ca cứu hộ để xác minh quyền & trạng thái trước khi kiểm tra tọa độ
+    SELECT rescuer_id
+    INTO v_target_rescuer
+    FROM public.animal_reports
+    WHERE id = p_report_id
+      AND status = 'IN_PROGRESS'
+      AND (rescuer_id = auth.uid() OR v_is_admin)
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN FALSE;
+    END IF;
+
+    -- 2. Ràng buộc cứng trên CSDL: Hiệp sĩ (không phải Admin) bắt buộc phải ở trong bán kính <= 30m quanh vị trí gốc
+    IF NOT v_is_admin THEN
+        IF p_rescuer_lat IS NULL OR p_rescuer_lng IS NULL
+           OR p_rescuer_lat < -90 OR p_rescuer_lat > 90
+           OR p_rescuer_lng < -180 OR p_rescuer_lng > 180 THEN
+            RAISE EXCEPTION 'Location Required: Không xác định được vị trí GPS hiện tại của bạn. Vui lòng bật GPS và đứng trong bán kính %s m quanh vị trí thú cưng để xác nhận đã đến nơi.', v_max_dist;
+        END IF;
+
+        SELECT COALESCE(
+            s.exact_location::public.geography,
+            CASE
+                WHEN s.exact_lat IS NOT NULL AND s.exact_lng IS NOT NULL
+                THEN public.ST_SetSRID(public.ST_MakePoint(s.exact_lng, s.exact_lat), 4326)::public.geography
+                ELSE NULL
+            END
+        )
+        INTO v_exact_geog
+        FROM public.report_locations_secure s
+        WHERE s.report_id = p_report_id;
+
+        IF v_exact_geog IS NULL THEN
+            SELECT r.noise_location::public.geography
+            INTO v_exact_geog
+            FROM public.animal_reports r
+            WHERE r.id = p_report_id;
+        END IF;
+
+        IF v_exact_geog IS NOT NULL THEN
+            v_rescuer_geog := public.ST_SetSRID(public.ST_MakePoint(p_rescuer_lng, p_rescuer_lat), 4326)::public.geography;
+            v_distance_meters := public.ST_Distance(v_exact_geog, v_rescuer_geog);
+
+            IF v_distance_meters > v_max_dist THEN
+                RAISE EXCEPTION 'Too Far From Scene: Bạn đang cách vị trí ca cứu hộ %s m (vượt quá giới hạn %s m). Hãy di chuyển đến sát hiện trường trước khi xác nhận đã đến nơi!',
+                    round(v_distance_meters::numeric, 1), v_max_dist;
+            END IF;
+        END IF;
+    END IF;
+
     v_final_status := CASE
         WHEN lower(COALESCE(p_result, '')) LIKE '%bỏ chạy%'
           OR lower(COALESCE(p_result, '')) LIKE '%mất dấu%'
@@ -958,8 +1018,7 @@ BEGIN
         description = description || E'\n\n[KẾT QUẢ CỨU HỘ]: ' || p_result || ' - ' || COALESCE(p_note, '') || E'\n[ẢNH MINH CHỨNG]: ' || p_image_url
     WHERE id = p_report_id
       AND status = 'IN_PROGRESS'
-      AND (rescuer_id = auth.uid() OR public.is_admin())
-    RETURNING rescuer_id INTO v_target_rescuer;
+      AND (rescuer_id = auth.uid() OR v_is_admin);
 
     GET DIAGNOSTICS row_count = ROW_COUNT;
 
@@ -1007,7 +1066,7 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.complete_rescue_mission(uuid, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.complete_rescue_mission(uuid, text, text, text, double precision, double precision) TO authenticated;
 
 -- ============================================================================
 -- PHẦN 7: LỖI 7 & TỰ ĐỘNG PHẠT TRỄ HẠN NHẬN NUÔI 4 TUẦN (SERVER CLOCK)
@@ -1801,6 +1860,81 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.admin_update_system_setting(text, text, text) TO authenticated;
+
+-- ============================================================================
+-- PHẦN 8B: TRIGGER TỰ ĐỘNG TẠO THÔNG BÁO ĐẨY KHI NHẮN TIN CỨU HỘ (rescue_chats)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.trg_notify_new_chat_message()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_reporter_id uuid;
+    v_rescuer_id uuid;
+    v_recipient_id uuid;
+    v_sender_name text;
+    v_preview text;
+BEGIN
+    SELECT reporter_id, rescuer_id
+    INTO v_reporter_id, v_rescuer_id
+    FROM public.animal_reports
+    WHERE id = NEW.report_id;
+
+    IF NOT FOUND THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.sender_id = v_reporter_id THEN
+        v_recipient_id := v_rescuer_id;
+    ELSIF NEW.sender_id = v_rescuer_id THEN
+        v_recipient_id := v_reporter_id;
+    ELSE
+        RETURN NEW;
+    END IF;
+
+    IF v_recipient_id IS NULL OR v_recipient_id = NEW.sender_id THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT COALESCE(NULLIF(trim(full_name), ''), 'Đối tác cứu hộ')
+    INTO v_sender_name
+    FROM public.users
+    WHERE id = NEW.sender_id;
+
+    IF left(COALESCE(NEW.message, ''), 5) = '[IMG]' THEN
+        v_preview := '📷 Đã gửi một hình ảnh';
+    ELSIF left(COALESCE(NEW.message, ''), 5) = '[LOC]' THEN
+        v_preview := '📍 Đã chia sẻ vị trí GPS';
+    ELSE
+        v_preview := trim(COALESCE(NEW.message, ''));
+        IF length(v_preview) > 120 THEN
+            v_preview := left(v_preview, 117) || '...';
+        END IF;
+        IF v_preview = '' THEN
+            v_preview := 'Bạn có một tin nhắn mới';
+        END IF;
+    END IF;
+
+    INSERT INTO public.notifications (user_id, report_id, title, body, type)
+    VALUES (
+        v_recipient_id,
+        NEW.report_id,
+        'Tin nhắn mới từ ' || COALESCE(v_sender_name, 'Đối tác cứu hộ'),
+        v_preview,
+        'CHAT'
+    );
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_rescue_chat_message_notify ON public.rescue_chats;
+CREATE TRIGGER on_rescue_chat_message_notify
+    AFTER INSERT ON public.rescue_chats
+    FOR EACH ROW
+    EXECUTE FUNCTION public.trg_notify_new_chat_message();
 
 -- ============================================================================
 -- PHẦN 9: BẬT SUPABASE REALTIME CHO CÁC BẢNG CẦN STREAM TRÊN APP

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
@@ -347,7 +348,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([ctrl]));
   }
 
   Widget _buildDemoLogo() {

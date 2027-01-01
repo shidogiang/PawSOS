@@ -103,13 +103,23 @@ class _AdminSessionGateState extends State<_AdminSessionGate> {
     }
 
     try {
+      // Kiểm tra chặt chẽ (Fail-Closed, đồng nhất với OBS-04):
+      // bắt buộc RPC is_admin() == true VÀ hồ sơ users có role == 'admin', account_status == 'active'.
+      bool rpcIsAdmin = false;
+      try {
+        rpcIsAdmin = (await client.rpc('is_admin')) == true;
+      } catch (_) {
+        rpcIsAdmin = false;
+      }
+
       final row = await client
           .from('users')
           .select('role, account_status')
           .eq('id', session.user.id)
           .maybeSingle();
 
-      final isValidAdmin = row != null &&
+      final isValidAdmin = rpcIsAdmin &&
+          row != null &&
           row['role'] == 'admin' &&
           row['account_status'] == 'active';
 

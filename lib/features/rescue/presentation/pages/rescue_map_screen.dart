@@ -9,6 +9,7 @@ import 'active_rescue_screen.dart';
 import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
 import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
 import 'package:paw_sos/features/profile/presentation/bloc/trust_policy_bloc.dart';
@@ -750,7 +751,12 @@ class _RescueMapScreenState extends State<RescueMapScreen> with TickerProviderSt
                   const SizedBox(height: 8),
                   Stack(
                     children: [
-                      ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.network(_selectedReport!.imageUrl, width: double.infinity, height: 200, fit: BoxFit.cover)),
+                      AppNetworkImage(
+                        url: _selectedReport!.imageUrl,
+                        width: double.infinity,
+                        height: 200,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       Positioned(
                         bottom: 8, right: 8,
                         child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white24)), child: const Row(children: [Icon(Icons.lock, color: Colors.yellow, size: 14), SizedBox(width: 6), Text('Tọa độ đang bảo mật', style: TextStyle(color: Colors.white, fontSize: 11))])),

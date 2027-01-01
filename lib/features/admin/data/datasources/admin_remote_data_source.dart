@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:paw_sos/core/config/app_config.dart';
 import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -108,7 +109,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     try {
       final res = await supabaseClient.rpc('is_admin');
       if (res == true) return true;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminRemoteDataSource.checkIsAdmin RPC error: $e');
+    }
 
     final uid = supabaseClient.auth.currentUser?.id;
     if (uid == null) return false;
@@ -121,7 +124,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       return row != null &&
           row['role'] == 'admin' &&
           row['account_status'] == 'active';
-    } catch (_) {
+    } catch (e) {
+      debugPrint('AdminRemoteDataSource.checkIsAdmin users fallback error: $e');
       return false;
     }
   }
@@ -143,7 +147,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           .select('id')
           .eq('status', 'pending');
       pendingKyc = (kycRows as List).length;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminDashboardStats kyc_requests error: $e');
+    }
 
     try {
       final disputeRows = await supabaseClient
@@ -151,7 +157,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           .select('id')
           .eq('status', 'PENDING');
       pendingDisputes = (disputeRows as List).length;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminDashboardStats report_disputes error: $e');
+    }
 
     try {
       final reportRows = await supabaseClient
@@ -162,7 +170,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         if (st == 'OPEN' || st == 'PENDING_REVIEW') openReports++;
         if (st == 'IN_PROGRESS') inProgressReports++;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminDashboardStats animal_reports error: $e');
+    }
 
     try {
       final adoptionRows = await supabaseClient
@@ -170,7 +180,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           .select('verified_by_admin')
           .eq('verified_by_admin', false);
       pendingAdoption = (adoptionRows as List).length;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminDashboardStats adoption_tracking error: $e');
+    }
 
     try {
       final userRows = await supabaseClient
@@ -182,7 +194,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         if (u['role'] == 'rescuer') rescuers++;
         if (u['account_status'] != 'active') restrictedUsers++;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AdminDashboardStats users error: $e');
+    }
 
     return AdminDashboardStats(
       pendingKycCount: pendingKyc,

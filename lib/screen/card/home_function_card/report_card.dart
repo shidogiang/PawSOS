@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 
 class SOSItemCard extends StatelessWidget {
@@ -41,16 +42,11 @@ class SOSItemCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min, 
           children: [
-            Container(
+            AppNetworkImage(
+              url: report.imageUrl,
+              width: double.infinity,
               height: 80,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                image: DecorationImage(
-                  image: NetworkImage(report.imageUrl), 
-                  fit: BoxFit.cover,
-                ),
-              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             Padding(
               padding: const EdgeInsets.all(8.0),

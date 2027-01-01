@@ -1,5 +1,5 @@
 import '../../domain/repositories/adoption_repository.dart';
-import '../datasources/adoption_remote_datasouce.dart';
+import '../datasources/adoption_remote_datasource.dart';
 
 class AdoptionRepositoryImpl implements AdoptionRepository {
   final AdoptionRemoteDataSource remoteDataSource;

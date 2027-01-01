@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
+import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasource.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_state.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/submit_weekly_usecase.dart';

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 import 'package:paw_sos/features/auth/data/models/user_model.dart';
-import '../../data/datasources/admin_remote_data_source.dart';
 import '../../data/models/admin_models.dart';
 import '../bloc/admin_bloc.dart';
 import '../bloc/admin_event.dart';
@@ -224,6 +223,8 @@ void showApplyPenaltyDialog(
         );
       },
     ),
+  ).whenComplete(
+    () => disposeControllersAfterDialog([reasonCtrl, pointsCtrl, suspendDaysCtrl, reportIdCtrl]),
   );
 }
 
@@ -295,7 +296,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([reasonCtrl]));
   }
 
   void _showDirectNotificationDialog(BuildContext context, UserModel user) {
@@ -332,11 +333,11 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
           ),
         ],
       ),
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([titleCtrl, bodyCtrl]));
   }
 
   void _showUserPenaltyHistory(BuildContext context, UserModel user) async {
-    final dataSource = AdminRemoteDataSourceImpl(Supabase.instance.client);
+    final dataSource = context.read<AdminBloc>().remoteDataSource;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

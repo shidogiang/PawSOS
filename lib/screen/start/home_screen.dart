@@ -1,13 +1,12 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart'; // IMPORT MAP
 import 'package:latlong2/latlong.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 
+import 'package:paw_sos/core/location/geocoding_routing_service.dart';
 import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
-import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_bloc.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_event.dart';
 import 'package:paw_sos/features/notification/presentation/bloc/noti_state.dart';
@@ -97,43 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _reverseGeocode(double lat, double lng) async {
-    final fallbackCoords = '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
-    try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1',
-      );
-      final response = await http
-          .get(url, headers: {'User-Agent': 'paw_sos_app'})
-          .timeout(const Duration(seconds: 5));
-
-      if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final address = data['address'];
-
-        if (address != null) {
-          final road = address['road'] ?? address['pedestrian'];
-          final suburb = address['suburb'] ?? address['quarter'] ?? address['neighbourhood'];
-          final city = address['city'] ?? address['town'] ?? address['county'] ?? address['state'];
-
-          final parts = <String>[];
-          if (road != null) parts.add(road.toString());
-          if (suburb != null) parts.add(suburb.toString());
-          if (city != null) parts.add(city.toString());
-
-          final finalAddress = parts.join(', ');
-          setState(() {
-            _currentAddress = finalAddress.isNotEmpty ? finalAddress : fallbackCoords;
-          });
-          return;
-        }
-      }
-      setState(() => _currentAddress = fallbackCoords);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _currentAddress = fallbackCoords);
-      }
+    final resolved = await GeocodingRoutingService.instance.reverseGeocodeAddress(lat, lng);
+    if (mounted) {
+      setState(() => _currentAddress = resolved);
     }
   }
 
@@ -152,7 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final radarRadiusKm = context.watch<AppSettingsBloc>().state.radarRadiusKm;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -333,25 +297,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   
                   BlocBuilder<RescueBloc, RescueState>(
                     builder: (context, state) {
+                      // Tại Trang chủ chỉ hiển thị các ca SOS đang mở (OPEN) dạng kéo ngang,
+                      // không lọc ẩn theo bán kính và ưu tiên sắp xếp gần vị trí người dùng nhất lên đầu.
                       final openReports = state.reports.where((r) => r.status == 'OPEN').toList();
                       final myLoc = _myLocation;
-                      final recentReports = (radarRadiusKm <= 0 || _isLocating || myLoc == null)
-                          ? openReports
-                          : openReports.where((r) {
-                              if (r.noiseLat == null || r.noiseLng == null) return true;
-                              final distKm = const Distance().as(
-                                LengthUnit.Kilometer,
-                                myLoc,
-                                LatLng(r.noiseLat!, r.noiseLng!),
-                              );
-                              return distKm <= radarRadiusKm;
-                            }).toList();
+                      if (myLoc != null) {
+                        openReports.sort((a, b) {
+                          final da = a.distanceMetersFrom(myLoc) ?? double.infinity;
+                          final db = b.distanceMetersFrom(myLoc) ?? double.infinity;
+                          final cmp = da.compareTo(db);
+                          if (cmp != 0) return cmp;
+                          return b.createdAt.compareTo(a.createdAt);
+                        });
+                      }
 
-                      if (state.isLoadingRadar && recentReports.isEmpty) {
+                      if (state.isLoadingRadar && openReports.isEmpty) {
                         return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))));
                       }
 
-                      if (recentReports.isEmpty) {
+                      if (openReports.isEmpty) {
                         return SizedBox(
                           height: 180,
                           child: Center(
@@ -361,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Icon(Icons.verified, size: 48, color: Colors.green.withValues(alpha: 0.65)),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Khu vực an toàn, không có SOS!',
+                                  'Hiện chưa có ca SOS nào đang chờ cứu hộ!',
                                   style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                                 ),
                               ],
@@ -372,20 +336,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       return SizedBox(
                         height: 180,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: recentReports.length, 
-                          itemBuilder: (context, index) {
-                            return SOSItemCard(
-                              report: recentReports[index],
-                              userLocation: _myLocation,
-                              onTap: () {
-                                Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => RescueMapScreen(initialReport: recentReports[index]),
-                                ));
-                              },
-                            );
-                          },
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(context).copyWith(
+                            dragDevices: {
+                              PointerDeviceKind.touch,
+                              PointerDeviceKind.mouse,
+                              PointerDeviceKind.trackpad,
+                            },
+                          ),
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: openReports.length,
+                            itemBuilder: (context, index) {
+                              return SOSItemCard(
+                                report: openReports[index],
+                                userLocation: _myLocation,
+                                onTap: () {
+                                  Navigator.push(context, MaterialPageRoute(
+                                    builder: (_) => RescueMapScreen(initialReport: openReports[index]),
+                                  ));
+                                },
+                              );
+                            },
+                          ),
                         ),
                       );
                     }

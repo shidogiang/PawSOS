@@ -10,6 +10,7 @@ import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/core/settings/app_settings_repository.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/vet_clinic/data/models/vet_clinic_model.dart';
 import 'package:paw_sos/features/vet_clinic/domain/repositories/vet_clinic_repository.dart';
@@ -117,6 +118,14 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(settingsBloc.state.radarRadiusKm, equals(5.0));
         expect(settingsBloc.state.radarRadiusLabel, equals('5 km'));
+
+        // Đảm bảo TileLayer (User & Admin) khởi tạo thành công không lỗi UnmodifiableMap
+        final userTileLayer = AppMapTileLayer.build();
+        final adminTileLayer = AppMapTileLayer.build(isAdmin: true);
+        expect(userTileLayer.tileProvider.headers['User-Agent'], contains('PawsSOS'));
+        expect(adminTileLayer.tileProvider.headers['User-Agent'], contains('PawsSOS'));
+        userTileLayer.tileProvider.dispose();
+        adminTileLayer.tileProvider.dispose();
 
         // 2. Benchmark lọc Haversine 1.000 ca SOS trong bán kính 5 km quanh (10.7769, 106.7009)
         const origin = LatLng(10.7769, 106.7009);

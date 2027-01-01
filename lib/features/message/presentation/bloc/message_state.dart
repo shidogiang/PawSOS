@@ -10,9 +10,17 @@ class ChatLoading extends ChatState {}
 
 class ChatLoaded extends ChatState {
   final List<ChatMessageModel> messages;
-  ChatLoaded(this.messages);
+  final String? actionError;
+  final int errorNonce;
+
+  ChatLoaded(
+    this.messages, {
+    this.actionError,
+    this.errorNonce = 0,
+  });
+
   @override
-  List<Object?> get props => [messages];
+  List<Object?> get props => [messages, actionError, errorNonce];
 }
 
 class ChatError extends ChatState {

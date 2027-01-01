@@ -9,6 +9,7 @@ import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/notifications/device_notification_service.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/message/data/models/message_model.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_bloc.dart';
 import 'package:paw_sos/features/message/presentation/bloc/message_event.dart';
@@ -201,7 +202,12 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Stack(
           children: [
             InteractiveViewer(
-              child: Image.network(imageUrl, fit: BoxFit.contain),
+              child: AppNetworkImage(
+                url: imageUrl,
+                fit: BoxFit.contain,
+                fallbackIcon: Icons.broken_image_outlined,
+                fallbackIconSize: 48,
+              ),
             ),
             Positioned(
               top: 8,
@@ -289,7 +295,21 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _reloadChat,
-              child: BlocBuilder<ChatBloc, ChatState>(
+              child: BlocConsumer<ChatBloc, ChatState>(
+                listenWhen: (prev, curr) =>
+                    curr is ChatLoaded &&
+                    curr.actionError != null &&
+                    (prev is! ChatLoaded || prev.errorNonce != curr.errorNonce),
+                listener: (context, state) {
+                  if (state is ChatLoaded && state.actionError != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(state.actionError!),
+                        backgroundColor: Colors.red.shade700,
+                      ),
+                    );
+                  }
+                },
                 builder: (context, state) {
                   if (state is ChatLoading) {
                     return ListView(

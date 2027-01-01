@@ -81,10 +81,17 @@ class MyReportBloc extends Bloc<ReportEvent, ReportState> {
           emit(MyReportLoaded(updated));
         }
       } catch (e) {
+        final clean = e.toString().replaceAll('Exception: ', '').trim();
         if (previousState is MyReportLoaded) {
-          emit(MyReportLoaded(previousState.reports));
+          emit(
+            MyReportLoaded(
+              previousState.reports,
+              feedbackError: 'Không thể xóa báo cáo: $clean',
+              feedbackNonce: previousState.feedbackNonce + 1,
+            ),
+          );
         } else {
-          emit(MyReportError("Lỗi xóa báo cáo: ${e.toString()}"));
+          emit(MyReportError('Lỗi xóa báo cáo: $clean'));
         }
       }
     });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 
 import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/features/vet_clinic/data/models/vet_clinic_model.dart';
@@ -134,6 +135,8 @@ class _VetClinicsScreenState extends State<VetClinicsScreen> {
           ),
         ],
       ),
+    ).whenComplete(
+      () => disposeControllersAfterDialog([nameCtrl, phoneCtrl, addressCtrl, noteCtrl]),
     );
   }
 

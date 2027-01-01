@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:paw_sos/core/location/location_service.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_bloc.dart';
 import 'package:paw_sos/features/adoption/presentation/bloc/adoption_event.dart';
 import 'package:paw_sos/features/profile/data/models/trust_policy_config_model.dart';
@@ -287,7 +288,12 @@ class _RescueConfirmationScreenState extends State<RescueConfirmationScreen> wit
       color: Theme.of(context).cardColor, padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(widget.mission.imageUrl, width: 60, height: 60, fit: BoxFit.cover)),
+          AppNetworkImage(
+            url: widget.mission.imageUrl,
+            width: 60,
+            height: 60,
+            borderRadius: BorderRadius.circular(8),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

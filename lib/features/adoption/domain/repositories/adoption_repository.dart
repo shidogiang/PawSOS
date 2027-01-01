@@ -1,4 +1,4 @@
-import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
+import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasource.dart';
 
 abstract class AdoptionRepository {
   Future<AdoptionSyncResult> getMyTrackings();

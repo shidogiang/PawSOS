@@ -19,6 +19,7 @@ dependencies:
   latlong2: ^0.10.1
   path: ^1.9.1
   path_provider: ^2.1.6
+  shared_preferences: ^2.5.5
   supabase_flutter: ^2.17.1
   url_launcher: ^6.3.2
 
@@ -33,9 +34,9 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/logo.png"
-  adaptive_icon_background: "#FFFFFF"  
-  adaptive_icon_foreground: "assets/logo.png" 
-windows:
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/logo.png"
+  windows:
     generate: true
     image_path: "assets/logo.png"
     icon_size: 256

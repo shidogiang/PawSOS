@@ -64,12 +64,30 @@ try {
         Write-Host "OK -> $destApk" -ForegroundColor Green
     }
 
+    function Stop-RunningAppProcesses {
+        $targets = @("paw_sos", "PawsSOS", "PawsSOS_Admin")
+        $stoppedAny = $false
+        foreach ($procName in $targets) {
+            $procs = Get-Process -Name $procName -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -and $_.Path.StartsWith($ProjectRoot, [System.StringComparison]::OrdinalIgnoreCase) }
+            foreach ($p in $procs) {
+                Write-Host "Dang dong tien trinh dang chay: $($p.Name) (PID $($p.Id))..." -ForegroundColor Yellow
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+                $stoppedAny = $true
+            }
+        }
+        if ($stoppedAny) {
+            Start-Sleep -Milliseconds 800
+        }
+    }
+
     function Build-WindowsVariant {
         param(
             [string]$Entrypoint,
             [string]$FolderName,
             [string]$ExeName
         )
+        Stop-RunningAppProcesses
         Invoke-FlutterBuild @("build", "windows", "--release", "-t", $Entrypoint)
         $releaseDir = Join-Path $ProjectRoot "build\windows\x64\runner\Release"
         if (-not (Test-Path $releaseDir)) {
@@ -77,7 +95,11 @@ try {
         }
         $destDir = Join-Path $DistWindows $FolderName
         if (Test-Path $destDir) {
-            Remove-Item -Recurse -Force $destDir
+            try {
+                Remove-Item -Recurse -Force $destDir
+            } catch {
+                throw "Khong the xoa '$destDir'. Hay dong het cua so app PawsSOS / thu muc dang mo tai duong dan nay roi thu lai. Chi tiet: $($_.Exception.Message)"
+            }
         }
         New-Item -ItemType Directory -Force -Path $destDir | Out-Null
         Copy-Item -Recurse -Force "$releaseDir\*" $destDir

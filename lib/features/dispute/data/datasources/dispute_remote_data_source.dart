@@ -88,7 +88,8 @@ class UserPenaltyItem {
 class DisputeRemoteDataSource {
   final SupabaseClient supabaseClient;
 
-  DisputeRemoteDataSource(this.supabaseClient);
+  DisputeRemoteDataSource([SupabaseClient? client])
+      : supabaseClient = client ?? Supabase.instance.client;
 
   Future<void> submitDispute({
     required String reportId,

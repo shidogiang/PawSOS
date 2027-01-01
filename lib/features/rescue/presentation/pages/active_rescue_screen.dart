@@ -1,19 +1,20 @@
 
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:http/http.dart' as http;
+import 'package:paw_sos/core/location/geocoding_routing_service.dart';
 import 'package:paw_sos/core/location/location_service.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 import 'package:paw_sos/core/utils/external_launcher.dart';
 import 'package:paw_sos/core/widgets/app_map_tile_layer.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
+import 'package:paw_sos/features/rescue/data/services/rescue_tactical_service.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_bloc.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_event.dart';
 import 'package:paw_sos/features/rescue/presentation/bloc/rescue_state.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/dispute/presentation/widgets/report_dispute_sheet.dart';
@@ -219,49 +220,18 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
         _startLocation ??= _rescuerLocation;
       }
 
-      // Tải thông tin liên hệ thật của Người báo cáo (phục vụ gọi điện / gọi Wi-Fi & chat)
-      if (widget.mission.reporterId.isNotEmpty) {
-        try {
-          final userRow = await Supabase.instance.client
-              .from('users')
-              .select('full_name, phone_number')
-              .eq('id', widget.mission.reporterId)
-              .maybeSingle();
-          if (userRow != null) {
-            final name = userRow['full_name']?.toString().trim();
-            final phone = userRow['phone_number']?.toString().trim();
-            if (name != null && name.isNotEmpty) _reporterName = name;
-            if (phone != null && phone.isNotEmpty) _reporterPhone = phone;
-          }
-        } catch (e) {
-          debugPrint('Lỗi tải thông tin Người báo cáo: $e');
-        }
-      }
+      // Nạp thông tin liên hệ Người báo cáo & tọa độ thật Két sắt GPS qua RescueTacticalService
+      final tacticalInfo = await RescueTacticalService().loadMissionInfo(
+        reportId: widget.mission.id,
+        reporterId: widget.mission.reporterId,
+        fallbackNoiseLat: widget.mission.noiseLat,
+        fallbackNoiseLng: widget.mission.noiseLng,
+      );
+      _reporterName = tacticalInfo.reporterName;
+      _reporterPhone = tacticalInfo.reporterPhone;
+      _animalExactLocation = tacticalInfo.exactLocation;
 
-      // Lấy tọa độ thật thú cưng từ bảng chuẩn report_locations_secure
-      try {
-        final response = await Supabase.instance.client
-            .from('report_locations_secure')
-            .select('exact_lat, exact_lng')
-            .eq('report_id', widget.mission.id)
-            .maybeSingle();
-
-        if (response != null && response['exact_lat'] != null && response['exact_lng'] != null) {
-          _animalExactLocation = LatLng(
-            (response['exact_lat'] as num).toDouble(),
-            (response['exact_lng'] as num).toDouble(),
-          );
-        } else if (widget.mission.noiseLat != null && widget.mission.noiseLng != null) {
-          _animalExactLocation = LatLng(widget.mission.noiseLat!, widget.mission.noiseLng!);
-        }
-      } catch (e) {
-        debugPrint("Lỗi RLS Két sắt: $e");
-        if (widget.mission.noiseLat != null && widget.mission.noiseLng != null) {
-          _animalExactLocation = LatLng(widget.mission.noiseLat!, widget.mission.noiseLng!);
-        }
-      }
-
-      // vẽ đường đi 
+      // Vẽ đường đi qua GeocodingRoutingService (OSRM)
       await _fetchRouteOSRM();
 
     } catch (e) {
@@ -279,34 +249,16 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
   Future<void> _fetchRouteOSRM() async {
     if (_rescuerLocation == null || _animalExactLocation == null) return;
 
-    final start = '${_rescuerLocation!.longitude},${_rescuerLocation!.latitude}';
-    final end = '${_animalExactLocation!.longitude},${_animalExactLocation!.latitude}';
-    
-    final url = Uri.parse('https://router.project-osrm.org/route/v1/driving/$start;$end?overview=full&geometries=geojson');
-
-    try {
-      final response = await http.get(url).timeout(const Duration(seconds: 6));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final routes = data['routes'] as List;
-        
-        if (routes.isNotEmpty) {
-          final geometry = routes[0]['geometry']['coordinates'] as List;
-          _routePoints = geometry.map((coord) => LatLng(coord[1], coord[0])).toList();
-          
-          final distance = routes[0]['distance'] as num; 
-          final duration = routes[0]['duration'] as num; 
-          
-          if (mounted) {
-            setState(() {
-              _distanceStr = distance > 1000 ? '${(distance / 1000).toStringAsFixed(1)} km' : '${distance.toStringAsFixed(0)} m';
-              _durationStr = '${(duration / 60).ceil()} phút';
-            });
-          }
-        }
-      }
-    } catch(e) {
-      debugPrint("Lỗi OSRM: $e");
+    final route = await GeocodingRoutingService.instance.fetchDrivingRoute(
+      origin: _rescuerLocation!,
+      destination: _animalExactLocation!,
+    );
+    if (route != null && mounted) {
+      setState(() {
+        _routePoints = route.points;
+        _distanceStr = route.distanceText;
+        _durationStr = route.durationText;
+      });
     }
   }
 
@@ -519,7 +471,7 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
           ],
         );
       },
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([reasonCtrl]));
   }
 
   TrustPolicyConfigModel _currentTrustPolicy(BuildContext context, {bool listen = false}) {
@@ -730,7 +682,12 @@ class _ActiveRescueScreenState extends State<ActiveRescueScreen> {
                         children: [
                       Row(
                         children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(widget.mission.imageUrl, width: 50, height: 50, fit: BoxFit.cover)),
+                          AppNetworkImage(
+                            url: widget.mission.imageUrl,
+                            width: 50,
+                            height: 50,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

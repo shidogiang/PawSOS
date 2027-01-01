@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
+import 'package:paw_sos/core/widgets/app_network_image.dart';
 import 'package:paw_sos/features/report/data/models/animal_report_model.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_bloc.dart';
 import 'package:paw_sos/features/report/presentation/bloc/report_event.dart';
@@ -205,12 +206,18 @@ class _EditReportScreenState extends State<EditReportScreen> {
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Theme.of(context).dividerColor, width: 2),
-                  image: _newPhotoFile != null 
-                    ? DecorationImage(image: FileImage(_newPhotoFile!), fit: BoxFit.cover)
-                    : DecorationImage(image: NetworkImage(widget.report.imageUrl), fit: BoxFit.cover),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
+                    if (_newPhotoFile != null)
+                      Image.file(_newPhotoFile!, fit: BoxFit.cover)
+                    else
+                      AppNetworkImage(
+                        url: widget.report.imageUrl,
+                        fit: BoxFit.cover,
+                      ),
                     Positioned(
                       bottom: 12, right: 12,
                       child: Container(

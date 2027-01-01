@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:paw_sos/core/utils/dialog_controller_helper.dart';
 import 'package:paw_sos/core/settings/app_settings_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:paw_sos/features/auth/presentation/bloc/auth_event.dart';
@@ -661,7 +662,7 @@ class _AdminKycTab extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(() => disposeControllersAfterDialog([reasonCtrl]));
   }
 
   @override

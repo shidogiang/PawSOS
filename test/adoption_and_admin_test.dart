@@ -6,7 +6,7 @@ import 'package:paw_sos/features/admin/data/datasources/admin_remote_data_source
 import 'package:paw_sos/features/admin/data/models/admin_models.dart';
 import 'package:paw_sos/features/admin/presentation/bloc/admin_bloc.dart';
 import 'package:paw_sos/features/admin/presentation/bloc/admin_event.dart';
-import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasouce.dart';
+import 'package:paw_sos/features/adoption/data/datasources/adoption_remote_datasource.dart';
 import 'package:paw_sos/features/adoption/data/models/adoption_tracking_model.dart';
 import 'package:paw_sos/features/adoption/domain/repositories/adoption_repository.dart';
 import 'package:paw_sos/features/adoption/domain/usecases/get_activity_stats_usecase.dart';

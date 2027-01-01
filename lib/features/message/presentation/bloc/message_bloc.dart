@@ -36,6 +36,17 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         await sendMessageUseCase.call(event.reportId, event.message);
       } catch (e) {
         debugPrint('Lỗi gửi tin nhắn: $e');
+        final current = state;
+        final clean = e.toString().replaceAll('Exception: ', '').trim();
+        if (current is ChatLoaded) {
+          emit(
+            ChatLoaded(
+              current.messages,
+              actionError: 'Không thể gửi tin nhắn: $clean',
+              errorNonce: current.errorNonce + 1,
+            ),
+          );
+        }
       }
     });
 
@@ -46,6 +57,17 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         await useCase.call(event.reportId, event.imageFile);
       } catch (e) {
         debugPrint('Lỗi gửi ảnh chat: $e');
+        final current = state;
+        final clean = e.toString().replaceAll('Exception: ', '').trim();
+        if (current is ChatLoaded) {
+          emit(
+            ChatLoaded(
+              current.messages,
+              actionError: 'Không thể gửi ảnh: $clean',
+              errorNonce: current.errorNonce + 1,
+            ),
+          );
+        }
       }
     });
   }

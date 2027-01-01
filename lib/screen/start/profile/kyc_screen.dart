@@ -1,10 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paw_sos/core/utils/image_compress_helper.dart';
-import 'package:paw_sos/core/utils/kyc_storage_helper.dart';
 import 'package:paw_sos/core/utils/security_helpers.dart';
+import 'package:paw_sos/features/kyc/data/services/kyc_service.dart';
 
 class KycScreen extends StatefulWidget {
   const KycScreen({super.key});
@@ -15,6 +14,7 @@ class KycScreen extends StatefulWidget {
 
 class _KycScreenState extends State<KycScreen> {
   final ImagePicker _picker = ImagePicker();
+  final KycService _kycService = KycService();
   final TextEditingController _cccdCtrl = TextEditingController();
 
   bool _isLoadingStatus = true;
@@ -45,49 +45,13 @@ class _KycScreenState extends State<KycScreen> {
   Future<void> _loadCurrentKycState() async {
     setState(() => _isLoadingStatus = true);
     try {
-      final client = Supabase.instance.client;
-      final user = client.auth.currentUser;
-      if (user == null) return;
-
-      final userRow = await client
-          .from('users')
-          .select('phone_number, kyc_status, is_kyc_verified')
-          .eq('id', user.id)
-          .maybeSingle();
-
-      final reqRows = await client
-          .from('kyc_requests')
-          .select()
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false)
-          .limit(1);
-
-      Map<String, dynamic>? latestRequest;
-      if ((reqRows as List).isNotEmpty) {
-        final rawReq = Map<String, dynamic>.from(reqRows.first as Map);
-        final signedUrls = await Future.wait([
-          KycStorageHelper.resolveSignedUrl(client, rawReq['front_id_image_url']?.toString()),
-          KycStorageHelper.resolveSignedUrl(client, rawReq['back_id_image_url']?.toString()),
-          KycStorageHelper.resolveSignedUrl(client, rawReq['selfie_image_url']?.toString()),
-        ]);
-        rawReq['front_id_image_url'] = signedUrls[0];
-        rawReq['back_id_image_url'] = signedUrls[1];
-        rawReq['selfie_image_url'] = signedUrls[2];
-        latestRequest = rawReq;
-      }
-
-      if (mounted) {
+      final snapshot = await _kycService.loadCurrentStatus();
+      if (snapshot != null && mounted) {
         setState(() {
-          _phoneNumber = userRow?['phone_number']?.toString() ??
-              user.userMetadata?['phone']?.toString() ??
-              '';
-          _kycStatus = userRow?['kyc_status']?.toString() ?? 'unverified';
-          _isKycVerified = userRow?['is_kyc_verified'] == true;
-          _latestRequest = latestRequest;
-          // Đồng bộ nếu bảng kyc_requests đã có bản ghi pending dù users chưa kịp cập nhật
-          if (!_isKycVerified && _latestRequest?['status'] == 'pending') {
-            _kycStatus = 'pending';
-          }
+          _phoneNumber = snapshot.phoneNumber;
+          _kycStatus = snapshot.kycStatus;
+          _isKycVerified = snapshot.isVerified;
+          _latestRequest = snapshot.latestRequest;
         });
       }
     } catch (e) {
@@ -138,16 +102,6 @@ class _KycScreenState extends State<KycScreen> {
   bool get _isAllDone =>
       _isCccdValid && _frontIdFile != null && _backIdFile != null && _selfieFile != null;
 
-  Future<String> _uploadKycImage(File file, String userId, String label) async {
-    final client = Supabase.instance.client;
-    final ext = file.path.split('.').last;
-    final path = '$userId/${DateTime.now().millisecondsSinceEpoch}_$label.$ext';
-
-    // Bắt buộc tải lên bucket riêng tư `kyc_documents` (OBS-06, fail-closed, không fallback sang bucket công khai)
-    await client.storage.from(KycStorageHelper.kycBucket).upload(path, file);
-    return KycStorageHelper.buildStorageReference(path);
-  }
-
   Future<void> _submitKyc() async {
     if (!_isAllDone || _isSubmitting) return;
     FocusScope.of(context).unfocus();
@@ -155,35 +109,13 @@ class _KycScreenState extends State<KycScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final client = Supabase.instance.client;
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) {
-        throw Exception('Vui lòng đăng nhập lại trước khi nộp KYC.');
-      }
-
-      // 1. Băm số CCCD bằng SHA-256 trên máy (không bao giờ lưu bản rõ lên DB)
-      final cccdHash = PureDartSha256.hash(_cccdCtrl.text.trim());
-
-      // 2. Upload đồng thời 3 ảnh nén lên Supabase Storage
-      final urls = await Future.wait([
-        _uploadKycImage(_frontIdFile!, userId, 'front'),
-        _uploadKycImage(_backIdFile!, userId, 'back'),
-        _uploadKycImage(_selfieFile!, userId, 'selfie'),
-      ]);
-
-      final frontUrl = urls[0];
-      final backUrl = urls[1];
-      final selfieUrl = urls[2];
-      final phone = _phoneNumber.isNotEmpty ? _phoneNumber : '+84000000000';
-
-      // 3. Bắt buộc gọi RPC bảo mật submit_kyc_request (fail-closed: không ghi thẳng bảng để bảo toàn quy tắc kiểm duyệt & thông báo Admin)
-      await client.rpc('submit_kyc_request', params: {
-        'p_id_card_number_hash': cccdHash,
-        'p_front_id_image_url': frontUrl,
-        'p_back_id_image_url': backUrl,
-        'p_selfie_image_url': selfieUrl,
-        'p_submitted_phone': phone,
-      });
+      await _kycService.submitKycRequest(
+        cccdNumber: _cccdCtrl.text.trim(),
+        frontFile: _frontIdFile!,
+        backFile: _backIdFile!,
+        selfieFile: _selfieFile!,
+        phoneNumber: _phoneNumber,
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
